@@ -57,11 +57,19 @@ SELECT {bad:ExpressionList}; -- { serverError BAD_QUERY_PARAMETER }
 SET param_bad = '1';
 SELECT 1 SETTINGS max_threads = {bad:ExpressionList}; -- { clientError BAD_QUERY_PARAMETER }
 
+SET param_m = 'number % 2';
+SET param_s = 1;
+SELECT number FROM numbers(3) WHERE number > 0 ORDER BY {m:ExpressionList} WITH FILL FROM 0 TO {s:UInt8} * 3 STEP {s:UInt8};
+
+CREATE TABLE t_query_parameter_expression_list (a Array(UInt64)) ENGINE = Memory;
+SET param_l = '1, 2';
+INSERT INTO t_query_parameter_expression_list VALUES ([{l:ExpressionList}, 9]), ([0]);
+SELECT * FROM t_query_parameter_expression_list ORDER BY a;
+DROP TABLE t_query_parameter_expression_list;
+
 SELECT formatQuery('SELECT a, {l:ExpressionList}, f({l:ExpressionList}), [{l:ExpressionList}] FROM t WHERE x IN ({l:ExpressionList}) GROUP BY {l:ExpressionList} ORDER BY {l:ExpressionList} DESC');
 
 -- The logged query is formatted from the substituted tree and must parse back to the same text.
-SET param_in = '1, 3';
-SET param_o = 'number % 2, number';
 SELECT number FROM numbers(5) WHERE number IN ({in:ExpressionList}) ORDER BY {o:ExpressionList} DESC SETTINGS log_comment = '06302_logged_query' FORMAT Null;
 SYSTEM FLUSH LOGS query_log;
 SELECT formatQuerySingleLine(query) = query, query
