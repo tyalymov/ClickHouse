@@ -4282,8 +4282,9 @@ std::optional<String> ClientBase::formatQueryOnSubmit(const String & text) const
     }
 
     formatted += terminator;
-    /// A literal such as `x'A0'` is printed as the raw bytes, which the editor cannot show.
-    if (formatted == text || !UTF8::isValidUTF8(reinterpret_cast<const UInt8 *>(formatted.data()), formatted.size()))
+    /// A literal such as `x'A0'` or `x'1B'` is printed as the raw bytes, which the editor cannot show.
+    const bool has_control_characters = std::ranges::any_of(formatted, [](char c) { return (isControlASCII(c) && c != '\n') || c == '\x7f'; });
+    if (has_control_characters || !UTF8::isValidUTF8(reinterpret_cast<const UInt8 *>(formatted.data()), formatted.size()))
         return {};
     return formatted;
 }

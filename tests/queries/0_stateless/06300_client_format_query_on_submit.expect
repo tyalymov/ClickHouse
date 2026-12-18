@@ -53,6 +53,14 @@ type_and_submit {select 1 limit 1 with ties}
 expect "WITH_TIES_WITHOUT_ORDER_BY"
 expect ":) "
 
+# The formatted form of `x'1b...'` holds a raw escape sequence, so the query is shown as typed.
+type_and_submit {select   length(x'1b5b33316d') + 1000   as   y}
+expect {
+    -ex "SELECT length(" { exit 1 }
+    -ex "1005" {}
+}
+expect ":) "
+
 send -- "\033\[200~select   concat('mark','er_c')   as   x\nunion all   select concat('mark','er_d')\033\[201~"
 expect -ex "'er_d'"
 send -- "\r"
