@@ -5,7 +5,7 @@
 # `\d` behaves in `psql`, and used to be a syntax error here (issue #118180).
 # An argument that continues the listing query instead - `\d FROM system`, `\d LIKE 'on%'` - is
 # still a listing.
-# In interactive mode the client echoes the query it is about to run, so what each `\d` expanded to
+# With `--echo` the client prints the query it is about to run, so what each `\d` expanded to
 # is asserted directly, and the output of the query proves it ran.
 
 set basedir [file dirname $argv0]
