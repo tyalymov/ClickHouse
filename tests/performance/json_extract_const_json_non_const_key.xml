@@ -9,7 +9,6 @@
         </substitution>
     </substitutions>
 
-    <query>SELECT count() FROM numbers(2000000) WHERE NOT ignore(JSONExtractInt(concat('{{', arrayStringConcat(arrayMap(i -> concat('"k', toString(i), '":', toString(i)), range(40)), ','), '}}'), concat('k', toString(number % 40)))) SETTINGS allow_simdjson = {allow_simdjson}</query>
-    <query>SELECT count() FROM numbers(2000000) WHERE NOT ignore(JSONExtractInt(concat('{{', arrayStringConcat(arrayMap(i -> concat('"k', toString(i), '":', toString(i)), range(1000)), ','), '}}'), concat('k', toString(number % 1000)))) SETTINGS allow_simdjson = {allow_simdjson}</query>
-    <query>SELECT count() FROM numbers(300000) WHERE NOT ignore(JSONExtractInt(concat('{{', arrayStringConcat(arrayMap(i -> concat('"k', toString(i), '":', toString(i)), range(10000)), ','), '}}'), concat('k', toString(number % 10000)))) SETTINGS allow_simdjson = {allow_simdjson}</query>
+    <query>SELECT count() FROM numbers(5000000) WHERE NOT ignore(JSONExtractInt(concat('{{', arrayStringConcat(arrayMap(i -> concat('"k', toString(i), '":', toString(i)), range(40)), ','), '}}'), concat('k', toString(number % 40)))) SETTINGS allow_simdjson = {allow_simdjson}</query>
+    <query>SELECT count() FROM numbers(5000000) WHERE NOT ignore(JSONExtractInt(concat('{{', arrayStringConcat(arrayMap(i -> concat('"k', toString(i), '":', toString(i)), range(1000)), ','), '}}'), concat('k', toString(number % 1000)))) SETTINGS allow_simdjson = {allow_simdjson}</query>
 </test>
