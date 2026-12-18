@@ -4228,6 +4228,9 @@ String ClientBase::formatQueryForDisplay(const IAST & ast)
 
 std::optional<String> ClientBase::formatQueryOnSubmit(const String & text) const
 {
+    if (format_query_on_submit == FormatQueryOnSubmit::Off)
+        return {};
+
     if (format_query_on_submit == FormatQueryOnSubmit::WhenSingleLine && text.contains('\n'))
         return {};
 
@@ -8454,9 +8457,7 @@ void ClientBase::runInteractive()
         .delimiters = query_delimiters,
         .word_break_characters = word_break_characters,
         .highlighter = highlight_callback,
-        .format_on_submit = format_query_on_submit == FormatQueryOnSubmit::Off
-            ? nullptr
-            : std::function<std::optional<String>(const String &)>([this](const String & text) { return formatQueryOnSubmit(text); }),
+        .format_on_submit = [this](const String & text) { return formatQueryOnSubmit(text); },
         .in_fd = stdin_fd,
         .out_fd = stdout_fd,
         .err_fd = stderr_fd,
