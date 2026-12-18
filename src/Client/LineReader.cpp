@@ -1202,9 +1202,11 @@ LineReader::LineReader(Options && options)
         /// requires the highlighter, preserving the previous behavior.
         if (!last_is_delimiter && ((highlighter && multiline) || hasInputData()))
             return line_editor.invoke(LineEditor::Action::NewLine, code);
-        last_is_delimiter = false;
         formatBeforeCommit();
-        return line_editor.invoke(LineEditor::Action::CommitLine, code);
+        const auto result = line_editor.invoke(LineEditor::Action::CommitLine, code);
+        /// After the redraw of the commit: the highlighter sets it again for a formatted text.
+        last_is_delimiter = false;
+        return result;
     };
     /// bind C-j to ENTER action.
     line_editor.bindKey(LineEditor::Key::control('J'), commit_action);
