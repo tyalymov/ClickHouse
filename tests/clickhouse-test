@@ -8339,13 +8339,11 @@ def parse_args():
     parser.add_argument(
         "--rbac-check",
         action="store_true",
-        default=False,
         help="Run a test that has a `.grants` file as its own user with only these grants",
     )
     parser.add_argument(
         "--rbac-generate",
         action="store_true",
-        default=False,
         help="After a test passes, write the privileges it used to its `.grants` file",
     )
 
