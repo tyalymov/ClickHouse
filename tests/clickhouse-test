@@ -2858,9 +2858,9 @@ class TestCase:
             )
 
             if self.grants_file:
-                # Named as the database, so stdout normalisation turns it into `default` too.
-                # No `IF NOT EXISTS`: a name collision must fail.
-                clickhouse_execute(args, f"CREATE USER {database} IDENTIFIED WITH no_password")
+                # Named as the database, so stdout normalization turns it into `default` too.
+                # `IF NOT EXISTS`, because the HTTP request is retried after a timeout.
+                clickhouse_execute(args, f"CREATE USER IF NOT EXISTS {database} IDENTIFIED WITH no_password")
                 testcase_args.testcase_user = database
                 for grant in read_grants_file(self.grants_file, database):
                     clickhouse_execute(args, grant)
