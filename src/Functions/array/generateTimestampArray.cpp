@@ -14,6 +14,8 @@
 #include <Functions/IFunction.h>
 #include <Interpreters/castColumn.h>
 
+#include <algorithm>
+
 
 namespace DB
 {
@@ -28,7 +30,6 @@ namespace ErrorCodes
 namespace
 {
 
-/// BigQuery has a limit of the same order.
 constexpr size_t max_elements = 1'000'000;
 
 bool isTimestampInterval(const IDataType & type)
@@ -162,7 +163,7 @@ REGISTER_FUNCTION(GenerateTimestampArray)
 {
     FunctionDocumentation::Description description = R"(
 Returns an array of timestamps from `start` to `end`, both included, `step` apart.
-`step` is an interval from `NANOSECOND` to `DAY`, a day is always 86400 seconds.
+`step` is an interval from `NANOSECOND` to `DAY`. A day is always 86400 seconds.
 The elements have the common type of `start` and `end`; if `step` is finer than its precision, they are `DateTime64` with the precision of `step`.
 A negative `step` gives a descending array.
 The array can have at most 1,000,000 elements.
@@ -174,7 +175,7 @@ generate_timestamp_array(start, end, step)
     {
         {"start", "The first timestamp of the array.", {"DateTime", "DateTime64"}},
         {"end", "The last timestamp that the array can contain.", {"DateTime", "DateTime64"}},
-        {"step", "The distance between neighbouring timestamps, from nanoseconds to days. Must be a constant and not zero.", {"Interval"}}
+        {"step", "The distance between neighboring timestamps, from nanoseconds to days. Must be a constant and not zero.", {"Interval"}}
     };
     FunctionDocumentation::ReturnedValue returned_value = {"Returns an array of timestamps.", {"Array(DateTime)", "Array(DateTime64)"}};
     FunctionDocumentation::Examples examples =
@@ -183,7 +184,7 @@ generate_timestamp_array(start, end, step)
 SELECT generate_timestamp_array(toDateTime('2024-03-07 10:00:00', 'UTC'), toDateTime('2024-03-07 12:00:00', 'UTC'), INTERVAL 1 HOUR) AS res
         )",
         R"(
-┌─res──────────────────────────────────────────────────────────────────┐
+┌─res─────────────────────────────────────────────────────────────────┐
 │ ['2024-03-07 10:00:00','2024-03-07 11:00:00','2024-03-07 12:00:00'] │
 └─────────────────────────────────────────────────────────────────────┘
         )"},
@@ -191,7 +192,7 @@ SELECT generate_timestamp_array(toDateTime('2024-03-07 10:00:00', 'UTC'), toDate
 SELECT generate_timestamp_array(toDateTime64('2024-03-07 10:00:00', 3, 'UTC'), toDateTime64('2024-03-07 10:00:00.750', 3, 'UTC'), INTERVAL 250 MILLISECOND) AS res
         )",
         R"(
-┌─res────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+┌─res───────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ ['2024-03-07 10:00:00.000','2024-03-07 10:00:00.250','2024-03-07 10:00:00.500','2024-03-07 10:00:00.750'] │
 └───────────────────────────────────────────────────────────────────────────────────────────────────────────┘
         )"},
@@ -199,7 +200,7 @@ SELECT generate_timestamp_array(toDateTime64('2024-03-07 10:00:00', 3, 'UTC'), t
 SELECT generate_timestamp_array(toDateTime('2024-03-07 10:00:00', 'UTC'), toDateTime('2024-03-07 10:00:01', 'UTC'), INTERVAL 500 MILLISECOND) AS res
         )",
         R"(
-┌─res──────────────────────────────────────────────────────────────────────────────┐
+┌─res─────────────────────────────────────────────────────────────────────────────┐
 │ ['2024-03-07 10:00:00.000','2024-03-07 10:00:00.500','2024-03-07 10:00:01.000'] │
 └─────────────────────────────────────────────────────────────────────────────────┘
         )"}
