@@ -4976,8 +4976,14 @@ class TestCase:
                 for row in rows or []
             }
         )
-        if grants:
-            write_text_atomic(Path(self.grants_path), "\n".join(grants) + "\n")
+        if not grants:
+            # Usually `log_queries` is off; an old file must not pass for a fresh one.
+            raise TestException(f"No `used_privileges` of {self.name} in `system.query_log`")
+        # A name per process: `--test-runs` may write the same file from several processes.
+        tmp_path = f"{self.grants_path}.{os.getpid()}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            f.write("\n".join(grants) + "\n")
+        os.replace(tmp_path, self.grants_path)
 
     def _cleanup(self, passed):
         args = self.testcase_args
