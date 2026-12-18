@@ -7413,6 +7413,8 @@ static const std::vector<std::unordered_set<String>> & swapFuncs()
              "cutToFirstSignificantSubdomainRFC",
              "cutToFirstSignificantSubdomainWithWWW",
              "cutToFirstSignificantSubdomainWithWWWRFC",
+             "cutToRegisteredDomain",
+             "cutToRegisteredDomainRFC",
              "domainRFC",
              "netloc",
              "pathFull",

@@ -1606,3 +1606,5 @@ tokens:
   -'COVAR_POP'
   -'anyRespectNulls'
   -'array_concat_agg'
+  -'cutToRegisteredDomain'
+  -'cutToRegisteredDomainRFC'
