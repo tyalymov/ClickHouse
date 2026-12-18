@@ -1,0 +1,99 @@
+#!/usr/bin/expect -f
+
+# A submitted query is redrawn formatted in the prompt, while it runs and is saved to the history as typed.
+# The typed keywords are lowercase with odd spacing, so the uppercase patterns can come only from the
+# redraw, and the results are built from split literals, so they cannot come from the typed text.
+
+set basedir [file dirname $argv0]
+set basename [file tail $argv0]
+if {[info exists env(CLICKHOUSE_TMP)]} {
+    set CLICKHOUSE_TMP $env(CLICKHOUSE_TMP)
+} else {
+    set CLICKHOUSE_TMP "."
+}
+exp_internal -f $CLICKHOUSE_TMP/$basename.debuglog 0
+set history_file $CLICKHOUSE_TMP/$basename.history
+
+log_user 0
+set timeout 60
+match_max -d 100000
+expect_after {
+    -i $any_spawn_id eof     { exp_continue }
+    -i $any_spawn_id timeout { exit 1 }
+}
+
+# The text is awaited in the editor before `\r` is sent, so that `\r` is not taken for a part of a paste.
+proc type_and_submit {text} {
+    send -- $text
+    expect -ex $text
+    send -- "\r"
+}
+
+proc paste_and_submit {text tail} {
+    send -- "\033\[200~$text\033\[201~"
+    expect -ex $tail
+    send -- "\r"
+}
+
+proc start {options} {
+    global basedir history_file spawn_id
+    spawn bash -c "source $basedir/../shell_config.sh ; \$CLICKHOUSE_CLIENT_BINARY \$CLICKHOUSE_CLIENT_EXPECT_OPT --echo 0 $options --history_file=$history_file"
+    expect ":) "
+}
+
+# The default is `when-single-line`.
+start ""
+
+type_and_submit {selec 1}
+expect "Syntax error"
+expect ":) "
+
+send -- "\033\[200~select   concat('mark','er_c')   as   x\nunion all   select concat('mark','er_d')\033\[201~"
+expect -ex "'er_d'"
+send -- "\r"
+expect {
+    -ex "UNION ALL" { exit 1 }
+    -ex "marker_c" {}
+}
+expect ":) "
+
+type_and_submit {select   1   as   x\G}
+expect -ex {SELECT 1 AS x\G}
+expect "Row 1:"
+expect ":) "
+
+type_and_submit {select   concat('mark','er_a')   as   x}
+expect -ex "SELECT concat('mark', 'er_a') AS x"
+expect "marker_a"
+expect ":) "
+
+send -- "\033\[A"
+expect -ex "select   concat('mark','er_a')   as   x"
+if {[catch {exec grep -cF "select   concat('mark','er_a')   as   x" $history_file} count] || $count < 1} {
+    exit 1
+}
+
+send -- "\003"
+expect ":) "
+type_and_submit {exit}
+expect eof
+
+# `always` formats a query with a line feed in it as well.
+start "--format-query-on-submit always"
+paste_and_submit "select   concat('mark','er_f')   as   x\nunion all   select concat('mark','er_g')" "'er_g'"
+expect -ex "UNION ALL"
+expect "marker_f"
+expect ":) "
+send -- "\4"
+expect eof
+
+# `off` shows the query as typed.
+start "--format-query-on-submit off"
+type_and_submit {select   concat('mark','er_e')   as   x}
+expect {
+    -ex "SELECT concat('mark', 'er_e') AS x" { exit 1 }
+    -ex "marker_e" {}
+}
+expect ":) "
+send -- "\4"
+expect eof
