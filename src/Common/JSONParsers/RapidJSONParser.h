@@ -134,12 +134,10 @@ struct RapidJSONParser /// NOLINT(cppcoreguidelines-pro-type-member-init,hicpp-m
         [[nodiscard]] ALWAYS_INLINE Iterator end() const { return ptr->MemberEnd(); }
         [[nodiscard]] ALWAYS_INLINE size_t size() const { return ptr->MemberCount(); }
 
-        bool find(std::string_view key_, Element & result) const
+        bool find(std::string_view key, Element & result) const
         {
-            /// Here we have to create a temporary std::string, because it has to be 0-terminated.
-            std::string key{key_};
-
-            auto it = ptr->FindMember(rapidjson::StringRef(key.c_str(), key.length()));
+            /// A `Value` compares the whole key; the `const char *` overload of `FindMember` would stop at a zero byte.
+            auto it = ptr->FindMember(Value(rapidjson::StringRef(key.data(), key.size())));
             if (it == ptr->MemberEnd())
                 return false;
 
