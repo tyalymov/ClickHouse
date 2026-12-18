@@ -67,6 +67,17 @@ INSERT INTO t_query_parameter_expression_list VALUES ([{l:ExpressionList}, 9]), 
 SELECT * FROM t_query_parameter_expression_list ORDER BY a;
 DROP TABLE t_query_parameter_expression_list;
 
+-- The number of fields of a partition tuple is counted after the splice.
+CREATE TABLE t_query_parameter_expression_list_partition (a UInt8, b UInt8, c UInt8) ENGINE = MergeTree PARTITION BY (a, b, c) ORDER BY a;
+INSERT INTO t_query_parameter_expression_list_partition VALUES (1, 2, 3), (1, 2, 4);
+SET param_l = '2, 3';
+ALTER TABLE t_query_parameter_expression_list_partition DROP PARTITION (1, {l:ExpressionList});
+SELECT * FROM t_query_parameter_expression_list_partition;
+DROP TABLE t_query_parameter_expression_list_partition;
+CREATE TABLE t_query_parameter_expression_list_partition (a UInt8, b UInt8, c UInt8) ENGINE = MergeTree PARTITION BY (a, b) ORDER BY a;
+ALTER TABLE t_query_parameter_expression_list_partition DROP PARTITION (1, {l:ExpressionList}); -- { serverError INVALID_PARTITION_VALUE }
+DROP TABLE t_query_parameter_expression_list_partition;
+
 SELECT formatQuery('SELECT a, {l:ExpressionList}, f({l:ExpressionList}), [{l:ExpressionList}] FROM t WHERE x IN ({l:ExpressionList}) GROUP BY {l:ExpressionList} ORDER BY {l:ExpressionList} DESC');
 
 -- The logged query is formatted from the substituted tree and must parse back to the same text.
