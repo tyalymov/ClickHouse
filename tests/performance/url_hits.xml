@@ -21,6 +21,7 @@
                <value>firstSignificantSubdomainRFC</value>
                <value>cutToFirstSignificantSubdomain</value>
                <value>cutToFirstSignificantSubdomainRFC</value>
+               <value>cutToRegisteredDomain</value>
                <value>path</value>
                <value>pathFull</value>
                <value>queryString</value>
@@ -46,4 +47,5 @@
     <!-- cutToFirstSignificantSubdomain/cutToFirstSignificantSubdomainCustom -->
     <query>SELECT count() FROM test.hits WHERE NOT ignore(cutToFirstSignificantSubdomain(URL)) SETTINGS max_threads=1</query>
     <query>SELECT count() FROM test.hits WHERE NOT ignore(cutToFirstSignificantSubdomainCustom(URL, 'public_suffix_list')) SETTINGS max_threads=1</query>
+    <query>SELECT count() FROM test.hits WHERE NOT ignore(cutToRegisteredDomain(URL)) SETTINGS max_threads=1</query>
 </test>
