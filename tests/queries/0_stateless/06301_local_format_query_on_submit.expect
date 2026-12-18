@@ -52,6 +52,23 @@ expect ":) "
 send -- "\4"
 expect eof
 
+# In multiline mode a query is formatted when it ends with the delimiter. Enter on the next, empty, prompt starts
+# a new line of the next query, so that query is not on one line and is not formatted.
+start "--highlight 1 --multiline"
+type_and_submit {select   concat('mark','er_m')   as   x;} "'er_m'"
+expect -- "\033\\\[0;1mSELECT\033\\\[0m"
+expect "marker_m"
+expect ":) "
+send -- "\r"
+type_and_submit {select   concat('mark','er_n')   as   x;} "'er_n'"
+expect {
+    -re "\033\\\[0;1mSELECT" { exit 1 }
+    -ex "marker_n" {}
+}
+expect ":) "
+send -- "\4"
+expect eof
+
 start "--highlight 1 --format-query-on-submit off"
 type_and_submit {select   concat('mark','er_b')   as   x} "'er_b'"
 expect {
