@@ -1,0 +1,44 @@
+\'x\'	number	t
+x	0	0
+x	1	10
+0	0	1
+abcd
+SelectWithUnionQuery (children 1)
+ ExpressionList (children 1)
+  SelectQuery (children 1)
+   ExpressionList (children 1)
+    Function concat (children 1)
+     ExpressionList (children 3)
+      Literal \'a\'
+      Literal \'b\'
+      Literal \'c\'
+10
+(0,1,2)	[0,1,2]
+(1,2)
+1
+3
+0	0	2
+0	1	2
+0	2	2
+1	0	2
+1	1	2
+1	2	2
+0
+2
+1
+3
+3
+1
+2
+0
+0	1
+1	1
+2	1
+3	1
+4	1
+5	1
+6	2
+2
+plus(1, 5)	z
+6	5
+SELECT\n    a,\n    {l:ExpressionList},\n    f({l:ExpressionList}),\n    [{l:ExpressionList}]\nFROM t\nWHERE x IN ({l:ExpressionList})\nGROUP BY {l:ExpressionList}\nORDER BY {l:ExpressionList} DESC

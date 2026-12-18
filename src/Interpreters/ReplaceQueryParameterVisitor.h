@@ -15,7 +15,7 @@ class Field;
 class SettingsChanges;
 struct Settings;
 
-/// Parser limits for the values of `Expression` parameters.
+/// Parser limits for the values of `Expression` and `ExpressionList` parameters.
 struct QueryParameterParserLimits
 {
     size_t max_query_size = 0;
@@ -26,12 +26,13 @@ struct QueryParameterParserLimits
 };
 
 /// Visit substitutions in a query, replace ASTQueryParameter with ASTLiteral.
-/// Replace `Expression` parameters with the parsed AST of their values.
+/// Replace `Expression` and `ExpressionList` parameters with the parsed AST of their values;
+/// the elements of an `ExpressionList` value are spliced into the list the parameter is an element of.
 /// Rebuild ASTIdentifiers if some parts are ASTQueryParameter.
 class ReplaceQueryParameterVisitor
 {
 public:
-    /// Without `parser_limits`, a parameter of kind `Expression` is refused.
+    /// Without `parser_limits`, a parameter of kind `Expression` or `ExpressionList` is refused.
     explicit ReplaceQueryParameterVisitor(
         const NameToNameMap & parameters, std::optional<QueryParameterParserLimits> parser_limits_ = {})
         : query_parameters(parameters)
@@ -60,6 +61,7 @@ private:
     ASTPtr parseParameterValue(const ASTQueryParameter & param);
     void visitSetQuery(ASTSetQuery & set_query);
     void visitChildren(ASTPtr & ast);
+    void visitListElements(ASTPtr & list, bool flatten);
 
     /// Resolve a query parameter (name + declared type) into a concrete Field value.
     /// Shared by visitQueryParameter (which wraps it into an AST literal) and visitSettingsChanges
