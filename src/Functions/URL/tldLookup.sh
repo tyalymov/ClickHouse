@@ -5,9 +5,7 @@ set -e -o pipefail
 # The revision of the list that the committed tables are generated from. To update the tables, change it and run the script again.
 PUBLIC_SUFFIX_LIST_URL=https://raw.githubusercontent.com/publicsuffix/list/1b3876c5f9fede21447d9725d8671cbfd3abfb7f/public_suffix_list.dat
 
-if [ ! -f public_suffix_list.dat ]; then
-    wget -nv -O public_suffix_list.dat "$PUBLIC_SUFFIX_LIST_URL"
-fi
+wget -nv -O public_suffix_list.dat "$PUBLIC_SUFFIX_LIST_URL"
 
 echo '%language=C++
 %define lookup-function-name isValid
@@ -47,3 +45,5 @@ echo '// NOLINTEND(modernize-macro-to-enum, modernize-use-nullptr)' >> tldLookup
     echo
     echo '}'
 } > tldLookupICANN.generated.cpp
+
+rm public_suffix_list.dat
