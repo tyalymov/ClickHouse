@@ -376,7 +376,7 @@ clickhouse-client --param_cond='number % 2 = 0' --query="SELECT number FROM numb
 4
 ```
 
-When `{<name>:ExpressionList}` stands as an element of a list, it is replaced by the elements of the value. Such lists are the select list, function arguments, `(...)`, `[...]`, `GROUP BY` and `ORDER BY`. Modifiers after the parameter, such as `DESC`, apply to each element.
+When `{<name>:ExpressionList}` stands as an element of a list, it is replaced by the elements of the value. Such lists are the clauses of a query (the select list, `WITH`, `GROUP BY`, `ORDER BY`, `LIMIT BY`, `ARRAY JOIN`), `(...)` and `[...]`. Modifiers after the parameter, such as `DESC`, apply to each element.
 
 ```bash
 clickhouse-client --param_cols='number, number * 10 AS t' --query="SELECT {cols:ExpressionList} FROM numbers(3)"
@@ -388,7 +388,9 @@ clickhouse-client --param_cols='number, number * 10 AS t' --query="SELECT {cols:
 2    20
 ```
 
-In parentheses elsewhere the elements become a tuple, for example `x IN ({ids:ExpressionList})`. In all other places the value must have exactly one element.
+In function arguments and in all other places the value must have exactly one element. If the parameter alone is in parentheses, as in `x IN ({ids:ExpressionList})`, several elements become a tuple, and one element stays itself.
+
+The value can have its own alias (`number + 1 AS n`) only in the select list and in `WITH`. An alias written after the parameter, `{e:Expression} AS n`, replaces the alias of the value and is allowed wherever the query allows an alias.
 
 A value cannot contain query parameters or statements. It is parsed with the limits `max_query_size`, `max_parser_depth` and `max_parser_backtracks`. These kinds are not supported in parameterized views and as setting values.
 

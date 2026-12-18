@@ -1220,6 +1220,7 @@ static ASTTableExpression * getFirstTableExpression(ASTSelectQuery & select_quer
 
 void StorageView::replaceQueryParametersIfParameterizedView(ASTPtr & outer_query, const NameToNameMap & parameter_values)
 {
+    /// No parser limits: the view arguments are escaped-format strings, not SQL text, so `Expression` parameters are refused.
     ReplaceQueryParameterVisitor visitor(parameter_values);
     visitor.visit(outer_query);
 }
