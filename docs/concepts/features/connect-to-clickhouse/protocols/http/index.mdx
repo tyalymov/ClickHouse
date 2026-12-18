@@ -1010,6 +1010,8 @@ curl -sS "http://localhost:8123?param_arg1=abc%5C%09123" -d "SELECT splitByChar(
 ['abc','123']
 ```
 
+Values of parameters of kind `Identifier`, `Expression` and `ExpressionList` are not in the escaped format: they are taken as is.
+
 ## Predefined HTTP Interface {#predefined_http_interface}
 
 ClickHouse supports specific queries through the HTTP interface. For example, you can write data to a table as follows:

@@ -362,10 +362,45 @@ hello
 The built-in Web UI (`play.html`) automatically detects `{name:Type}` parameter placeholders in the query and displays labeled input fields for each parameter. The parameter values are included in the HTTP request and also persisted in the page URL for bookmarking and sharing.
 </Accordion>
 
+### Parameters of kind Expression and ExpressionList {#expression-and-expressionlist-query-parameters}
+
+A parameter of kind `Expression` or `ExpressionList` is replaced by a piece of SQL. The value is parsed as one expression, or as a non-empty comma-separated list of expressions for `ExpressionList`, and is taken as is, not in the escaped format of typed values.
+
+```bash
+clickhouse-client --param_cond='number % 2 = 0' --query="SELECT number FROM numbers(6) WHERE {cond:Expression}"
+```
+
+```response
+0
+2
+4
+```
+
+When `{<name>:ExpressionList}` stands as an element of a list, it is replaced by the elements of the value. Such lists are the select list, function arguments, `(...)`, `[...]`, `GROUP BY` and `ORDER BY`. Modifiers after the parameter, such as `DESC`, apply to each element.
+
+```bash
+clickhouse-client --param_cols='number, number * 10 AS t' --query="SELECT {cols:ExpressionList} FROM numbers(3)"
+```
+
+```response
+0    0
+1    10
+2    20
+```
+
+In parentheses elsewhere the elements become a tuple, for example `x IN ({ids:ExpressionList})`. In all other places the value must have exactly one element.
+
+A value cannot contain query parameters or statements. It is parsed with the limits `max_query_size`, `max_parser_depth` and `max_parser_backtracks`. These kinds are not supported in parameterized views and as setting values.
+
+<Warning>
+The value becomes a part of the query. Do not take it from users who are not allowed to write the query itself.
+</Warning>
+
 <Note>
 Query parameters are not general text substitutions which can be used in arbitrary places in arbitrary SQL queries.
 They are primarily designed to work in `SELECT` statements in place of identifiers or literals.
 They also work in DDL statements in place of database and table names (for example `CREATE TABLE {db:Identifier}.{tbl:Identifier}`). In `ALTER TABLE`, they also work in `DROP`, `CLEAR`, `MATERIALIZE`, `COMMENT`, `RENAME COLUMN`, and `AFTER` (for example `ALTER TABLE t RENAME COLUMN {c:Identifier} TO {c2:Identifier}`).
+Parameters of kind `Expression` and `ExpressionList` work in place of expressions.
 </Note>
 
 ## Functions {#functions}
