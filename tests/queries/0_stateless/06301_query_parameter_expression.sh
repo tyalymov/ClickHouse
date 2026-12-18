@@ -11,12 +11,13 @@ $CLICKHOUSE_CLIENT --param_e=$'1\n+ 1' -q 'SELECT {e:Expression}'
 ${CLICKHOUSE_CURL} -sS "${CLICKHOUSE_URL}&param_e=number%20*%202" -d 'SELECT {e:Expression} FROM numbers(3)'
 ${CLICKHOUSE_CURL} -sS "${CLICKHOUSE_URL}&param_c=1%20OR%201" -d 'SELECT 0 AND {c:Expression}'
 ${CLICKHOUSE_CURL} -sS -o /dev/null -w '%{http_code}\n' "${CLICKHOUSE_URL}&param_e=1%3B%20DROP%20TABLE%20t" -d 'SELECT {e:Expression}'
+${CLICKHOUSE_CURL} -sS "${CLICKHOUSE_URL}&param_e=1%3B%20DROP%20TABLE%20t" -d 'SELECT {e:Expression}' | grep -o -m1 SYNTAX_ERROR
 
 deep=$(printf '(%.0s' {1..40})1$(printf ')%.0s' {1..40})
 $CLICKHOUSE_CLIENT --param_e="$deep" -q 'SELECT {e:Expression}'
 $CLICKHOUSE_CLIENT --max_parser_depth 100 --param_e="$deep" -q 'SELECT {e:Expression}' 2>&1 | grep -o -m1 TOO_DEEP_RECURSION
 
-bt=$(printf '(%.0s' {1..21})1$(printf ')%.0s' {1..21})
+bt=$(printf '(%.0s' {1..100})1$(printf ')%.0s' {1..100})
 $CLICKHOUSE_CLIENT --param_e="$bt" -q 'SELECT {e:Expression}'
 $CLICKHOUSE_CLIENT --max_parser_backtracks 20 --param_e="$bt" -q 'SELECT {e:Expression}' 2>&1 | grep -o -m1 TOO_SLOW_PARSING
 

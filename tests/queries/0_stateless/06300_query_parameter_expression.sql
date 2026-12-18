@@ -77,7 +77,9 @@ SELECT 1 SETTINGS max_threads = {t:Expression}; -- { clientError BAD_QUERY_PARAM
 
 SET param_v = '1 + 2';
 INSERT INTO t_query_parameter_expression VALUES ({v:Expression});
-SELECT * FROM t_query_parameter_expression;
+INSERT INTO t_query_parameter_expression VALUES ({v:Expression} + 1), (5), ({v:Expression} + 2);
+INSERT INTO t_query_parameter_expression VALUES ({v:Expression} * 3), ({v:Expression} * 2);
+SELECT * FROM t_query_parameter_expression ORDER BY x;
 
 CREATE VIEW v_query_parameter_expression AS SELECT number FROM numbers(5) WHERE {e:Expression};
 SELECT * FROM v_query_parameter_expression(e = 'number = 1'); -- { serverError BAD_QUERY_PARAMETER }
