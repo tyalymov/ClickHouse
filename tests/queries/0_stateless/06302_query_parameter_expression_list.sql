@@ -3,9 +3,17 @@ SELECT 'x', {l:ExpressionList} FROM numbers(2) FORMAT TSVWithNames;
 SELECT {l:ExpressionList}, t + 1 FROM numbers(1);
 
 SET param_args = '\'b\', \'c\'';
-SELECT concat('a', {args:ExpressionList}, 'd');
-EXPLAIN AST SELECT concat('a', {args:ExpressionList});
-SELECT count() FROM numbers({args2:ExpressionList}) SETTINGS param_args2 = '5, 10';
+EXPLAIN AST SELECT ('a', {args:ExpressionList});
+
+-- In function arguments other than `(...)` and `[...]` a list parameter is one argument.
+SELECT concat('a', {args:ExpressionList}, 'd'); -- { serverError BAD_QUERY_PARAMETER }
+SELECT concat('a', {arg:ExpressionList}, 'd') SETTINGS param_arg = '\'b\'';
+SELECT count() FROM numbers({args2:ExpressionList}) SETTINGS param_args2 = '5, 10'; -- { serverError BAD_QUERY_PARAMETER }
+SELECT count() FROM numbers({args2:ExpressionList}) SETTINGS param_args2 = '5';
+SET param_case = '0, \'injected\', 1';
+SELECT CASE WHEN {case:ExpressionList} THEN 'yes' ELSE 'no' END; -- { serverError BAD_QUERY_PARAMETER }
+SET param_cast = '1, \'String\'';
+SELECT CAST({cast:ExpressionList} AS Int8); -- { serverError BAD_QUERY_PARAMETER }
 
 SET param_n = '1, 2';
 SELECT (0, {n:ExpressionList}), [0, {n:ExpressionList}];
@@ -21,6 +29,12 @@ SET param_o = 'number % 2, number';
 SELECT number FROM numbers(4) ORDER BY {o:ExpressionList};
 SELECT number FROM numbers(4) ORDER BY {o:ExpressionList} DESC;
 SELECT number, row_number() OVER (PARTITION BY {g:ExpressionList} ORDER BY number) FROM numbers(7) ORDER BY number;
+SELECT number FROM numbers(12) ORDER BY number LIMIT 1 BY {g:ExpressionList};
+
+SET param_w = '1 AS x, 2 AS y';
+WITH {w:ExpressionList} SELECT x + y;
+SET param_aj = 'arr, brr';
+SELECT arr, brr FROM (SELECT [1, 2] AS arr, [3, 4] AS brr) ARRAY JOIN {aj:ExpressionList};
 
 SET param_one = 'number = 2';
 SELECT number FROM numbers(4) WHERE {one:ExpressionList};

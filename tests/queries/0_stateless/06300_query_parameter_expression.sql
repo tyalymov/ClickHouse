@@ -22,6 +22,21 @@ SELECT {a:Expression}, b * 10 FROM numbers(2);
 SELECT {a:Expression} AS z FROM numbers(1) FORMAT TSVWithNames;
 SELECT {a:Expression} AS z, b FROM numbers(1); -- { serverError UNKNOWN_IDENTIFIER }
 
+-- An alias inside the value is allowed only in the select list and `WITH`; an alias of the parameter is allowed where the grammar has one.
+SET param_k = 'number = 1 AS k';
+SELECT number FROM numbers(3) WHERE {k:Expression}; -- { serverError BAD_QUERY_PARAMETER }
+SELECT number FROM numbers(3) WHERE {k:Expression} AS z;
+WITH {k:Expression} SELECT k FROM numbers(2);
+SET param_ok = 'number AS k, 1';
+SELECT number FROM numbers(3) ORDER BY {ok:ExpressionList}; -- { serverError BAD_QUERY_PARAMETER }
+
+-- `error`: the client substitutes parameters itself when it adds random `MergeTree` settings.
+SET param_p = 'a + 1 AS k';
+CREATE TABLE t_query_parameter_expression_projection (a UInt8, PROJECTION p (SELECT a ORDER BY {p:Expression})) ENGINE = MergeTree ORDER BY a; -- { error BAD_QUERY_PARAMETER }
+SET param_p = 'a + 1';
+CREATE TABLE t_query_parameter_expression_projection (a UInt8, PROJECTION p (SELECT a ORDER BY {p:Expression})) ENGINE = MergeTree ORDER BY a;
+DROP TABLE t_query_parameter_expression_projection;
+
 SET param_star = '*';
 SELECT {star:Expression} AS z; -- { serverError BAD_QUERY_PARAMETER }
 
