@@ -44,3 +44,12 @@ SET param_bad = '1';
 SELECT 1 SETTINGS max_threads = {bad:ExpressionList}; -- { clientError BAD_QUERY_PARAMETER }
 
 SELECT formatQuery('SELECT a, {l:ExpressionList}, f({l:ExpressionList}), [{l:ExpressionList}] FROM t WHERE x IN ({l:ExpressionList}) GROUP BY {l:ExpressionList} ORDER BY {l:ExpressionList} DESC');
+
+-- The logged query is formatted from the substituted tree and must parse back to the same text.
+SET param_in = '1, 3';
+SET param_o = 'number % 2, number';
+SELECT number FROM numbers(5) WHERE number IN ({in:ExpressionList}) ORDER BY {o:ExpressionList} DESC SETTINGS log_comment = '06302_logged_query' FORMAT Null;
+SYSTEM FLUSH LOGS query_log;
+SELECT formatQuerySingleLine(query) = query, query
+FROM system.query_log
+WHERE current_database = currentDatabase() AND log_comment = '06302_logged_query' AND type = 'QueryFinish';
