@@ -20,6 +20,7 @@
 #include <Parsers/ASTInsertQuery.h>
 #include <Parsers/ASTLiteral.h>
 #include <Parsers/ASTOrderByElement.h>
+#include <Parsers/ASTPartition.h>
 #include <Parsers/ASTQueryParameter.h>
 #include <Parsers/ASTQueryWithOutput.h>
 #include <Parsers/ASTSelectIntersectExceptQuery.h>
@@ -76,16 +77,16 @@ QueryParameterParserLimits QueryParameterParserLimits::fromSettings(const Settin
 
 void ReplaceQueryParameterVisitor::visit(ASTPtr & ast)
 {
-    visit(ast, /*allow_value_alias=*/ false);
+    visit(ast, /*in_select_list=*/ false);
 }
 
-void ReplaceQueryParameterVisitor::visit(ASTPtr & ast, bool allow_value_alias)
+void ReplaceQueryParameterVisitor::visit(ASTPtr & ast, bool in_select_list)
 {
     checkStackSize();
     resolveParameterizedAlias(ast);
 
     if (ast->as<ASTQueryParameter>())
-        visitQueryParameter(ast, allow_value_alias);
+        visitQueryParameter(ast, in_select_list);
     else if (ast->as<ASTIdentifier>() || ast->as<ASTTableIdentifier>())
         visitIdentifier(ast);
     else if (auto * set_query = ast->as<ASTSetQuery>())
@@ -192,6 +193,14 @@ void ReplaceQueryParameterVisitor::visit(ASTPtr & ast, bool allow_value_alias)
             if (attribute->expression->as<ASTLiteral>())
                 attribute->replace(attribute->expression, addTypeConversionToAST(ASTPtr(attribute->expression), type_name));
         }
+        else if (auto * partition = ast->as<ASTPartition>())
+        {
+            visitChildren(ast);
+
+            /// `ParserPartition` counted the elements of the tuple before an `ExpressionList` was spliced into it.
+            if (const auto * tuple = partition->value ? partition->value->as<ASTFunction>() : nullptr; tuple && tuple->name == "tuple")
+                partition->fields_count = tuple->arguments ? tuple->arguments->children.size() : 0;
+        }
         else
             visitChildren(ast);
     }
@@ -202,7 +211,7 @@ void ReplaceQueryParameterVisitor::visitChildren(ASTPtr & ast)
 {
     if (ast->as<ASTExpressionList>())
     {
-        visitListElements(ast, /*flatten=*/ true, /*allow_value_alias=*/ false);
+        visitListElements(ast, /*flatten=*/ true, /*in_select_list=*/ false);
         return;
     }
 
@@ -217,19 +226,19 @@ void ReplaceQueryParameterVisitor::visitChildren(ASTPtr & ast)
             /// so a list parameter is one argument everywhere but in `(...)` and `[...]`.
             const bool flatten = child == function->arguments && function->isOperator()
                 && (function->name == "tuple" || function->name == "array");
-            visitListElements(child, flatten, /*allow_value_alias=*/ false);
+            visitListElements(child, flatten, /*in_select_list=*/ false);
         }
         else if (select_query && (child == select_query->select() || child == select_query->with()))
-            visitListElements(child, /*flatten=*/ true, /*allow_value_alias=*/ true);
+            visitListElements(child, /*flatten=*/ true, /*in_select_list=*/ true);
         else
             visitChild(*ast, child);
     }
 }
 
-void ReplaceQueryParameterVisitor::visitChild(IAST & parent, ASTPtr & child, bool allow_value_alias)
+void ReplaceQueryParameterVisitor::visitChild(IAST & parent, ASTPtr & child, bool in_select_list)
 {
     IAST * old_ptr = child.get();
-    visit(child, allow_value_alias);
+    visit(child, in_select_list);
 
     /// Some AST classes have naked pointers to children elements as members.
     /// We have to replace them if the child was replaced.
@@ -275,10 +284,15 @@ std::string_view getKindName(QueryParameterKind kind)
     throw Exception(ErrorCodes::LOGICAL_ERROR, "A typed query parameter has no kind name");
 }
 
-/// The value is put where the grammar may have no alias (a projection `ORDER BY`, a mutation `WHERE`),
-/// and the formatted query must parse back.
-void checkValueHasNoAlias(const IAST & value, const String & name, QueryParameterKind kind)
+/// Outside a select list the grammar may have no alias (a projection `ORDER BY`, a mutation `WHERE`) and no column matcher
+/// (`VALUES`, a column `DEFAULT`), and the formatted query must parse back to the same tree.
+void checkValueFitsPosition(const IAST & value, const String & name, QueryParameterKind kind, bool in_select_list)
 {
+    if (in_select_list)
+        return;
+    if (!dynamic_cast<const ASTWithAlias *>(&value))
+        throw Exception(ErrorCodes::BAD_QUERY_PARAMETER,
+            "The value of query parameter {} of kind {} cannot be a column matcher such as `*` in this position", backQuote(name), getKindName(kind));
     if (!value.tryGetAlias().empty())
         throw Exception(ErrorCodes::BAD_QUERY_PARAMETER,
             "The value of query parameter {} of kind {} cannot have an alias in this position", backQuote(name), getKindName(kind));
@@ -434,7 +448,7 @@ Field ReplaceQueryParameterVisitor::resolveParameterValueAsField(const String & 
     return literal;
 }
 
-void ReplaceQueryParameterVisitor::visitQueryParameter(ASTPtr & ast, bool allow_value_alias)
+void ReplaceQueryParameterVisitor::visitQueryParameter(ASTPtr & ast, bool in_select_list)
 {
     const auto & ast_param = ast->as<ASTQueryParameter &>();
     const String & type_name = ast_param.type;
@@ -442,7 +456,7 @@ void ReplaceQueryParameterVisitor::visitQueryParameter(ASTPtr & ast, bool allow_
 
     if (const auto kind = getParameterKind(type_name); kind != QueryParameterKind::Typed)
     {
-        visitExpressionParameter(ast, kind, allow_value_alias);
+        visitExpressionParameter(ast, kind, in_select_list);
         return;
     }
 
@@ -483,7 +497,7 @@ ASTPtr ReplaceQueryParameterVisitor::parseParameterValue(const ASTQueryParameter
     return parsed;
 }
 
-void ReplaceQueryParameterVisitor::visitExpressionParameter(ASTPtr & ast, QueryParameterKind kind, bool allow_value_alias)
+void ReplaceQueryParameterVisitor::visitExpressionParameter(ASTPtr & ast, QueryParameterKind kind, bool in_select_list)
 {
     const auto & param = ast->as<ASTQueryParameter &>();
     const String name = param.name;
@@ -513,13 +527,13 @@ void ReplaceQueryParameterVisitor::visitExpressionParameter(ASTPtr & ast, QueryP
                 "The value of query parameter {} of kind {} cannot have an alias", backQuote(name), kind_name);
         value->setAlias(alias);
     }
-    else if (!allow_value_alias)
-        checkValueHasNoAlias(*value, name, kind);
+    else
+        checkValueFitsPosition(*value, name, kind, in_select_list);
 
     ast = std::move(value);
 }
 
-void ReplaceQueryParameterVisitor::visitListElements(ASTPtr & list, bool flatten, bool allow_value_alias)
+void ReplaceQueryParameterVisitor::visitListElements(ASTPtr & list, bool flatten, bool in_select_list)
 {
     auto & elements = list->children;
     for (size_t i = 0; i < elements.size();)
@@ -532,7 +546,7 @@ void ReplaceQueryParameterVisitor::visitListElements(ASTPtr & list, bool flatten
 
         if (!param)
         {
-            visitChild(*list, elements[i], allow_value_alias);
+            visitChild(*list, elements[i], in_select_list);
             ++i;
             continue;
         }
@@ -550,8 +564,7 @@ void ReplaceQueryParameterVisitor::visitListElements(ASTPtr & list, bool flatten
         replacement.reserve(values.size());
         for (auto & value : values)
         {
-            if (!allow_value_alias)
-                checkValueHasNoAlias(*value, param->name, QueryParameterKind::ExpressionList);
+            checkValueFitsPosition(*value, param->name, QueryParameterKind::ExpressionList, in_select_list);
             if (!order_element)
             {
                 replacement.push_back(std::move(value));
