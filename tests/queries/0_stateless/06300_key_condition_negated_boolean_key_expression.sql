@@ -10,6 +10,7 @@ DROP TABLE IF EXISTS t_float;
 DROP TABLE IF EXISTS t_is_null;
 DROP TABLE IF EXISTS t_two;
 DROP TABLE IF EXISTS t_raw;
+DROP TABLE IF EXISTS t_raw_arg;
 
 -- 16 rows, 2 of them with `str = '1'`, 8 granules of 2 rows. The key is 0 in the first 7 granules and 1 in the
 -- last one. The primary index stores only the first key of a granule, so granule 6 reads as [0, 1].
@@ -100,9 +101,15 @@ SELECT 'two columns values', (SELECT count() FROM t_two WHERE x >= 12 SETTINGS a
 -- A table column that is only named like the expression holds any value, so it is not read as `key = 0`.
 CREATE TABLE t_raw (n UInt64, str String, `equals(str, '1')` UInt8) ENGINE = MergeTree ORDER BY `equals(str, '1')`
 SETTINGS index_granularity = 2, index_granularity_bytes = 10485760;
-INSERT INTO t_raw SELECT number, toString(number % 8), number < 2 FROM numbers(16);
+INSERT INTO t_raw SELECT number, toString(number % 8), number < 4 FROM numbers(16);
 SELECT 'raw column ne', trimBoth(replaceAll(explain, '│', '')) FROM (EXPLAIN indexes = 1 SELECT n FROM t_raw WHERE str != '1') WHERE explain LIKE '%Parts: % | Granules: %';
 SELECT 'raw column values', (SELECT count() FROM t_raw WHERE str != '1' SETTINGS optimize_use_projections = 1, optimize_use_implicit_projections = 1), (SELECT count() FROM t_raw WHERE str != '1' SETTINGS use_primary_key = 0);
+
+-- The same for an argument: the key reads a column named `lower(s)`, the filter computes `lower(s)`.
+CREATE TABLE t_raw_arg (n UInt64, s String, `lower(s)` String) ENGINE = MergeTree ORDER BY `lower(s)` = 'a'
+SETTINGS index_granularity = 2, index_granularity_bytes = 10485760;
+INSERT INTO t_raw_arg SELECT number, if(number % 8 = 0, 'A', 'b'), if(number % 3 = 0, 'a', 'c') FROM numbers(32);
+SELECT 'raw argument values', (SELECT count() FROM t_raw_arg WHERE lower(s) != 'a'), (SELECT count() FROM t_raw_arg WHERE lower(s) != 'a' SETTINGS use_primary_key = 0);
 
 DROP TABLE t_eq;
 DROP TABLE t_str;
@@ -112,3 +119,4 @@ DROP TABLE t_float;
 DROP TABLE t_is_null;
 DROP TABLE t_two;
 DROP TABLE t_raw;
+DROP TABLE t_raw_arg;
