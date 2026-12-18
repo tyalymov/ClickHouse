@@ -1,0 +1,28 @@
+eq	Parts: 1 | Granules: 2
+eq = 1	Parts: 1 | Granules: 2
+eq = true	Parts: 1 | Granules: 2
+1 = eq	Parts: 1 | Granules: 2
+NOT eq	Parts: 1 | Granules: 7
+eq = 0	Parts: 1 | Granules: 7
+eq = false	Parts: 1 | Granules: 7
+eq != 1	Parts: 1 | Granules: 7
+0 = eq	Parts: 1 | Granules: 7
+ne	Parts: 1 | Granules: 7
+NOT eq AND n	Parts: 1 | Granules: 7
+NOT eq, one atom per leaf	Parts: 1 | Granules: 7
+eq, one atom per leaf	Parts: 1 | Granules: 2
+eq values	2	14	14	14	14	14	110
+str key ne	Parts: 1 | Granules: 7
+str key NOT eq	Parts: 1 | Granules: 7
+str key values	12	12
+minmax eq	Parts: 1 | Granules: 1
+minmax NOT eq	Parts: 1 | Granules: 7
+minmax values	14	14
+nullable NOT eq	Parts: 1 | Granules: 8
+nullable values	10	10	10
+float NOT less	Parts: 1 | Granules: 5
+float ge	Parts: 1 | Granules: 8
+float values	10	6	6
+isNotNull	Parts: 1 | Granules: 7
+NOT isNull	Parts: 1 | Granules: 7
+isNull values	14	14

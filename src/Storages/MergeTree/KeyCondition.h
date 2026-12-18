@@ -769,6 +769,8 @@ private:
     /// A bare numeric column used directly as a boolean condition (`WHERE flag`) is analyzed as
     /// the comparison `flag != 0`, which may produce several atoms, including for derived keys.
     void extractBareColumnAtoms(const RPNBuilderTreeNode & node, const BuildInfo & info, AtomGroup & group);
+    /// A leaf `G(args)` whose complement `F(args)` is a 0/1 key expression is analyzed as `F(args) = 0`.
+    void extractComplementKeyExpressionAtoms(const RPNBuilderTreeNode & node, const BuildInfo & info, AtomGroup & group);
 
     /// The name in the key DAG of the key node with the name `index_name` for index analysis, or an empty string if there is none.
     static String findKeyName(const BuildInfo & info, const String & index_name);
