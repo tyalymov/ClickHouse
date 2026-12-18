@@ -59,15 +59,16 @@ private:
     const String & getParamValue(const String & name);
     void resolveParameterizedAlias(ASTPtr & ast);
     void visitIdentifier(ASTPtr & ast);
-    /// `allow_value_alias`: the value of an `Expression` or `ExpressionList` parameter may have its own top-level alias.
-    void visit(ASTPtr & ast, bool allow_value_alias);
-    void visitChild(IAST & parent, ASTPtr & child, bool allow_value_alias = false);
-    void visitQueryParameter(ASTPtr & ast, bool allow_value_alias);
-    void visitExpressionParameter(ASTPtr & ast, QueryParameterKind kind, bool allow_value_alias);
+    /// `in_select_list`: the parameter is a direct element of the select list or `WITH` list of a `SELECT`, so its value
+    /// may have its own top-level alias or be a column matcher such as `*`.
+    void visit(ASTPtr & ast, bool in_select_list);
+    void visitChild(IAST & parent, ASTPtr & child, bool in_select_list = false);
+    void visitQueryParameter(ASTPtr & ast, bool in_select_list);
+    void visitExpressionParameter(ASTPtr & ast, QueryParameterKind kind, bool in_select_list);
     ASTPtr parseParameterValue(const ASTQueryParameter & param, QueryParameterKind kind);
     void visitSetQuery(ASTSetQuery & set_query);
     void visitChildren(ASTPtr & ast);
-    void visitListElements(ASTPtr & list, bool flatten, bool allow_value_alias);
+    void visitListElements(ASTPtr & list, bool flatten, bool in_select_list);
 
     /// Resolve a query parameter (name + declared type) into a concrete Field value.
     /// Shared by visitQueryParameter (which wraps it into an AST literal) and visitSettingsChanges

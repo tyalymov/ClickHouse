@@ -40,6 +40,18 @@ DROP TABLE t_query_parameter_expression_projection;
 SET param_star = '*';
 SELECT {star:Expression} AS z; -- { serverError BAD_QUERY_PARAMETER }
 
+-- A column matcher as the value is allowed only in the select list and `WITH`, as an alias inside the value.
+SELECT {star:Expression} FROM (SELECT 1 AS a, 2 AS b);
+SELECT {star:Expression} LIKE 'a' FROM (SELECT 'a' AS a, 'b' AS b); -- { serverError BAD_QUERY_PARAMETER }
+CREATE TABLE t_query_parameter_expression_matcher (a UInt8) ENGINE = Memory;
+-- `error`: with some settings the client parses the inline data of `INSERT` itself.
+INSERT INTO t_query_parameter_expression_matcher VALUES ({star:Expression}); -- { error BAD_QUERY_PARAMETER }
+DROP TABLE t_query_parameter_expression_matcher;
+CREATE TABLE t_query_parameter_expression_default (a UInt8, c UInt8 DEFAULT {star:Expression}) ENGINE = MergeTree ORDER BY a; -- { error BAD_QUERY_PARAMETER }
+SET param_ls = 'a + 1, *';
+SELECT {ls:ExpressionList} FROM (SELECT 1 AS a);
+SELECT count() FROM (SELECT 1 AS a) GROUP BY {ls:ExpressionList}; -- { serverError BAD_QUERY_PARAMETER }
+
 SELECT {missing:Expression}; -- { serverError UNKNOWN_QUERY_PARAMETER }
 SELECT {e:expression} FROM numbers(1); -- { serverError UNKNOWN_TYPE }
 
