@@ -165,8 +165,8 @@ public:
 
             Element document;
             bool document_ok = false;
-            KeyIndex<JSONParser> key_index;
-            size_t indexed_key_move = moves.size();
+            std::optional<KeyIndex<JSONParser>> key_index;
+            size_t indexed_key_move = 0;
             if (col_json_const)
             {
                 std::string_view json{reinterpret_cast<const char *>(chars.data()), offsets[0]};
@@ -198,11 +198,11 @@ public:
                     /// Perform moves.
                     Element element;
                     std::string_view last_key;
-                    bool moves_ok;
-                    if (indexed_key_move != moves.size())
+                    bool moves_ok = false;
+                    if (key_index)
                     {
                         std::string_view key = arguments[indexed_key_move + 1].column->getDataAt(i);
-                        const auto * found = key_index.find(key);
+                        const auto * found = key_index->find(key);
                         moves_ok = found != nullptr;
                         if (moves_ok)
                         {
@@ -446,7 +446,7 @@ private:
     }
 
 
-    /// An object with fewer members is searched faster by a linear scan than by a hash table.
+    /// A linear scan of a smaller object costs about as much as a lookup in a hash table, so it is not indexed.
     static constexpr size_t min_object_size_for_key_index = 32;
 
     template <typename JSONParser>
@@ -454,10 +454,10 @@ private:
 
     /// For a constant JSON, the constant moves before the first non-constant key lead to the same object
     /// in every row. Indexes the members of that object, so the key of each row is not searched linearly.
-    /// Returns the position of that key move, or `moves.size()` if nothing was indexed.
+    /// Returns the position of that key move. Leaves `index` empty if the object is not indexed.
     template <typename JSONParser>
     static size_t buildKeyIndex(const ColumnsWithTypeAndName & arguments, const typename JSONParser::Element & document,
-                                const VectorWithMemoryTracking<Move> & moves, KeyIndex<JSONParser> & index)
+                                const VectorWithMemoryTracking<Move> & moves, std::optional<KeyIndex<JSONParser>> & index)
     {
         size_t key_move = 0;
         while (key_move < moves.size() && (moves[key_move].type == MoveType::ConstKey || moves[key_move].type == MoveType::ConstIndex))
@@ -467,7 +467,7 @@ private:
 
         typename JSONParser::Element object_element;
         std::string_view unused_key;
-        /// The constant moves do not read `row`.
+        /// Constant moves do not read the row, so any row number will do.
         if (!performMoves<JSONParser>(arguments, 0, document, moves, 0, key_move, object_element, unused_key)
             || !object_element.isObject())
             return moves.size();
@@ -476,12 +476,12 @@ private:
         if (object.size() < min_object_size_for_key_index)
             return moves.size();
 
-        index.reserve(object.size());
+        index.emplace(object.size());
         for (const auto & [key, value] : object)
         {
             typename KeyIndex<JSONParser>::LookupResult it;
             bool inserted;
-            index.emplace(key, it, inserted);
+            index->emplace(key, it, inserted);
             /// Keep the first of duplicate keys: `Object::find` returns the first one.
             if (inserted)
                 it->getMapped() = value;
