@@ -91,6 +91,30 @@ expect ":) "
 type_and_submit {exit}
 expect eof
 
+# A line after `\` continues the query, so it is not formatted on its own.
+start ""
+type_and_submit "with   1   as   w \\"
+expect ":-] "
+type_and_submit {select   concat('mark','er_q')   as   x}
+expect {
+    -ex "SELECT concat('mark', 'er_q') AS x" { exit 1 }
+    -ex "marker_q" {}
+}
+expect ":) "
+send -- "\4"
+expect eof
+
+# The vim mode submits with `C-j`.
+start "--vim"
+send -- "select   concat('mark','er_v')   as   x"
+expect -ex "'er_v')"
+send -- "\n"
+expect -ex "SELECT concat('mark', 'er_v') AS x"
+expect "marker_v"
+expect ":) "
+send -- "\4"
+expect eof
+
 # `always` formats a query with a line feed in it as well.
 start "--format-query-on-submit always"
 paste_and_submit "select   concat('mark','er_f')   as   x\nunion all   select concat('mark','er_g')" "'er_g'"
