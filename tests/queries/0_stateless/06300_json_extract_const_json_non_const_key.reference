@@ -63,67 +63,67 @@ constant path, then a key from a column
 28	n0	y	0	0	0	2	0	0	0	n0
 29	n3	z	3	3	3	0	0	0	0	n3
 keys from columns at several levels
-0	nested	n3	3	3	3
-1	k0	n39	0	0	39
-2	missing	x	0	0	0
-3	nested	n3	3	3	3
-4	k0	n3	0	0	3
-5	missing	n39	0	0	39
-6	nested	x	0	3	0
-7	k0	n3	0	0	3
-8	missing	n3	0	0	3
-9	nested	n39	39	3	39
-10	k0	x	0	0	0
-11	missing	n3	0	0	3
-12	nested	n3	3	3	3
-13	k0	n39	0	0	39
-14	missing	x	0	0	0
-15	nested	n3	3	3	3
-16	k0	n3	0	0	3
-17	missing	n39	0	0	39
-18	nested	x	0	3	0
-19	k0	n3	0	0	3
-20	missing	n3	0	0	3
-21	nested	n39	39	3	39
-22	k0	x	0	0	0
-23	missing	n3	0	0	3
-24	nested	n3	3	3	3
-25	k0	n39	0	0	39
-26	missing	x	0	0	0
-27	nested	n3	3	3	3
-28	k0	n3	0	0	3
-29	missing	n39	0	0	39
+0	nested	n3	3	3	3	n3
+1	k0	n39	0	0	39	
+2	missing	x	0	0	0	
+3	nested	n3	3	3	3	n3
+4	k0	n3	0	0	3	
+5	missing	n39	0	0	39	
+6	nested	x	0	3	0	
+7	k0	n3	0	0	3	
+8	missing	n3	0	0	3	
+9	nested	n39	39	3	39	n39
+10	k0	x	0	0	0	
+11	missing	n3	0	0	3	
+12	nested	n3	3	3	3	n3
+13	k0	n39	0	0	39	
+14	missing	x	0	0	0	
+15	nested	n3	3	3	3	n3
+16	k0	n3	0	0	3	
+17	missing	n39	0	0	39	
+18	nested	x	0	3	0	
+19	k0	n3	0	0	3	
+20	missing	n3	0	0	3	
+21	nested	n39	39	3	39	n39
+22	k0	x	0	0	0	
+23	missing	n3	0	0	3	
+24	nested	n3	3	3	3	n3
+25	k0	n39	0	0	39	
+26	missing	x	0	0	0	
+27	nested	n3	3	3	3	n3
+28	k0	n3	0	0	3	
+29	missing	n39	0	0	39	
 indexes from columns
-0	1	k0	0	10	0	0
-1	2	k5	1	20	0	0
-2	-1	k6	{"x":1,"y":2}	30	0	0
-3	-41	k39	8	0	0	0
-4	0			0	0	0
-5	100	esc"q		0	0	0
-6	1	nested	0	10	0	0
-7	2	arr	1	20	0	20
-8	-1	missing	{"x":1,"y":2}	30	0	0
-9	-41	K5	8	0	0	0
-10	0	k0		0	0	0
-11	100	k5		0	0	0
-12	1	k6	0	10	0	0
-13	2	k39	1	20	0	0
-14	-1		{"x":1,"y":2}	30	0	0
-15	-41	esc"q	8	0	0	0
-16	0	nested		0	0	0
-17	100	arr		0	0	0
-18	1	missing	0	10	0	0
-19	2	K5	1	20	0	0
-20	-1	k0	{"x":1,"y":2}	30	0	0
-21	-41	k5	8	0	0	0
-22	0	k6		0	0	0
-23	100	k39		0	0	0
-24	1		0	10	0	0
-25	2	esc"q	1	20	0	0
-26	-1	nested	{"x":1,"y":2}	30	0	3000
-27	-41	arr	8	0	0	0
-28	0	missing		0	0	0
-29	100	K5		0	0	0
+0	1	k0	0	10	0	0	
+1	2	k5	1	20	0	0	
+2	-1	k6	{"x":1,"y":2}	30	0	0	
+3	-41	k39	8	0	0	0	
+4	0			0	0	0	
+5	100	esc"q		0	0	0	
+6	1	nested	0	10	0	0	n0
+7	2	arr	1	20	0	20	
+8	-1	missing	{"x":1,"y":2}	30	0	0	
+9	-41	K5	8	0	0	0	
+10	0	k0		0	0	0	
+11	100	k5		0	0	0	
+12	1	k6	0	10	0	0	
+13	2	k39	1	20	0	0	
+14	-1		{"x":1,"y":2}	30	0	0	
+15	-41	esc"q	8	0	0	0	
+16	0	nested		0	0	0	
+17	100	arr		0	0	0	
+18	1	missing	0	10	0	0	
+19	2	K5	1	20	0	0	
+20	-1	k0	{"x":1,"y":2}	30	0	0	
+21	-41	k5	8	0	0	0	
+22	0	k6		0	0	0	
+23	100	k39		0	0	0	
+24	1		0	10	0	0	
+25	2	esc"q	1	20	0	0	
+26	-1	nested	{"x":1,"y":2}	30	0	3000	n3
+27	-41	arr	8	0	0	0	
+28	0	missing		0	0	0	
+29	100	K5		0	0	0	
 Nullable and LowCardinality keys
 0	k0	\N	0	0	0
 1	k5	5	5	5	5
@@ -250,67 +250,67 @@ constant path, then a key from a column
 28	n0	y	0	0	0	2	0	0	0	n0
 29	n3	z	3	3	3	0	0	0	0	n3
 keys from columns at several levels
-0	nested	n3	3	3	3
-1	k0	n39	0	0	39
-2	missing	x	0	0	0
-3	nested	n3	3	3	3
-4	k0	n3	0	0	3
-5	missing	n39	0	0	39
-6	nested	x	0	3	0
-7	k0	n3	0	0	3
-8	missing	n3	0	0	3
-9	nested	n39	39	3	39
-10	k0	x	0	0	0
-11	missing	n3	0	0	3
-12	nested	n3	3	3	3
-13	k0	n39	0	0	39
-14	missing	x	0	0	0
-15	nested	n3	3	3	3
-16	k0	n3	0	0	3
-17	missing	n39	0	0	39
-18	nested	x	0	3	0
-19	k0	n3	0	0	3
-20	missing	n3	0	0	3
-21	nested	n39	39	3	39
-22	k0	x	0	0	0
-23	missing	n3	0	0	3
-24	nested	n3	3	3	3
-25	k0	n39	0	0	39
-26	missing	x	0	0	0
-27	nested	n3	3	3	3
-28	k0	n3	0	0	3
-29	missing	n39	0	0	39
+0	nested	n3	3	3	3	n3
+1	k0	n39	0	0	39	
+2	missing	x	0	0	0	
+3	nested	n3	3	3	3	n3
+4	k0	n3	0	0	3	
+5	missing	n39	0	0	39	
+6	nested	x	0	3	0	
+7	k0	n3	0	0	3	
+8	missing	n3	0	0	3	
+9	nested	n39	39	3	39	n39
+10	k0	x	0	0	0	
+11	missing	n3	0	0	3	
+12	nested	n3	3	3	3	n3
+13	k0	n39	0	0	39	
+14	missing	x	0	0	0	
+15	nested	n3	3	3	3	n3
+16	k0	n3	0	0	3	
+17	missing	n39	0	0	39	
+18	nested	x	0	3	0	
+19	k0	n3	0	0	3	
+20	missing	n3	0	0	3	
+21	nested	n39	39	3	39	n39
+22	k0	x	0	0	0	
+23	missing	n3	0	0	3	
+24	nested	n3	3	3	3	n3
+25	k0	n39	0	0	39	
+26	missing	x	0	0	0	
+27	nested	n3	3	3	3	n3
+28	k0	n3	0	0	3	
+29	missing	n39	0	0	39	
 indexes from columns
-0	1	k0	0	10	0	0
-1	2	k5	1	20	0	0
-2	-1	k6	{"x":1,"y":2}	30	0	0
-3	-41	k39	8	0	0	0
-4	0			0	0	0
-5	100	esc"q		0	0	0
-6	1	nested	0	10	0	0
-7	2	arr	1	20	0	20
-8	-1	missing	{"x":1,"y":2}	30	0	0
-9	-41	K5	8	0	0	0
-10	0	k0		0	0	0
-11	100	k5		0	0	0
-12	1	k6	0	10	0	0
-13	2	k39	1	20	0	0
-14	-1		{"x":1,"y":2}	30	0	0
-15	-41	esc"q	8	0	0	0
-16	0	nested		0	0	0
-17	100	arr		0	0	0
-18	1	missing	0	10	0	0
-19	2	K5	1	20	0	0
-20	-1	k0	{"x":1,"y":2}	30	0	0
-21	-41	k5	8	0	0	0
-22	0	k6		0	0	0
-23	100	k39		0	0	0
-24	1		0	10	0	0
-25	2	esc"q	1	20	0	0
-26	-1	nested	{"x":1,"y":2}	30	0	3000
-27	-41	arr	8	0	0	0
-28	0	missing		0	0	0
-29	100	K5		0	0	0
+0	1	k0	0	10	0	0	
+1	2	k5	1	20	0	0	
+2	-1	k6	{"x":1,"y":2}	30	0	0	
+3	-41	k39	8	0	0	0	
+4	0			0	0	0	
+5	100	esc"q		0	0	0	
+6	1	nested	0	10	0	0	n0
+7	2	arr	1	20	0	20	
+8	-1	missing	{"x":1,"y":2}	30	0	0	
+9	-41	K5	8	0	0	0	
+10	0	k0		0	0	0	
+11	100	k5		0	0	0	
+12	1	k6	0	10	0	0	
+13	2	k39	1	20	0	0	
+14	-1		{"x":1,"y":2}	30	0	0	
+15	-41	esc"q	8	0	0	0	
+16	0	nested		0	0	0	
+17	100	arr		0	0	0	
+18	1	missing	0	10	0	0	
+19	2	K5	1	20	0	0	
+20	-1	k0	{"x":1,"y":2}	30	0	0	
+21	-41	k5	8	0	0	0	
+22	0	k6		0	0	0	
+23	100	k39		0	0	0	
+24	1		0	10	0	0	
+25	2	esc"q	1	20	0	0	
+26	-1	nested	{"x":1,"y":2}	30	0	3000	n3
+27	-41	arr	8	0	0	0	
+28	0	missing		0	0	0	
+29	100	K5		0	0	0	
 Nullable and LowCardinality keys
 0	k0	\N	0	0	0
 1	k5	5	5	5	5

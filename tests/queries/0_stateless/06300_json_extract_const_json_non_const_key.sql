@@ -33,14 +33,15 @@ FROM numbers(30) ORDER BY number;
 SELECT 'keys from columns at several levels';
 WITH arrayElement(['nested', 'k0', 'missing'], number % 3 + 1) AS k1, arrayElement(['n3', 'n39', 'x'], number % 4 % 3 + 1) AS k2
 SELECT number, k1, k2,
-    JSONExtractUInt({j:String}, k1, k2), JSONExtractUInt({j:String}, k1, 'n3'), JSONExtractUInt({j:String}, 'nested', k2)
+    JSONExtractUInt({j:String}, k1, k2), JSONExtractUInt({j:String}, k1, 'n3'), JSONExtractUInt({j:String}, 'nested', k2),
+    JSONKey({j:String}, k1, k2)
 FROM numbers(30) ORDER BY number;
 
 SELECT 'indexes from columns';
 WITH arrayElement([1, 2, -1, -41, 0, 100], number % 6 + 1) AS idx, arrayElement({keys:Array(String)}, number % 10 + 1) AS k
 SELECT number, idx, k,
     JSONExtractRaw({j:String}, idx), JSONExtractUInt({j:String}, 'arr', idx),
-    JSONExtractUInt({j:String}, 'nested', k, idx), JSONExtractUInt({j:String}, k, idx)
+    JSONExtractUInt({j:String}, 'nested', k, idx), JSONExtractUInt({j:String}, k, idx), JSONKey({j:String}, k, idx)
 FROM numbers(30) ORDER BY number;
 
 SELECT 'Nullable and LowCardinality keys';
@@ -78,14 +79,15 @@ FROM numbers(30) ORDER BY number;
 SELECT 'keys from columns at several levels';
 WITH arrayElement(['nested', 'k0', 'missing'], number % 3 + 1) AS k1, arrayElement(['n3', 'n39', 'x'], number % 4 % 3 + 1) AS k2
 SELECT number, k1, k2,
-    JSONExtractUInt({j:String}, k1, k2), JSONExtractUInt({j:String}, k1, 'n3'), JSONExtractUInt({j:String}, 'nested', k2)
+    JSONExtractUInt({j:String}, k1, k2), JSONExtractUInt({j:String}, k1, 'n3'), JSONExtractUInt({j:String}, 'nested', k2),
+    JSONKey({j:String}, k1, k2)
 FROM numbers(30) ORDER BY number;
 
 SELECT 'indexes from columns';
 WITH arrayElement([1, 2, -1, -41, 0, 100], number % 6 + 1) AS idx, arrayElement({keys:Array(String)}, number % 10 + 1) AS k
 SELECT number, idx, k,
     JSONExtractRaw({j:String}, idx), JSONExtractUInt({j:String}, 'arr', idx),
-    JSONExtractUInt({j:String}, 'nested', k, idx), JSONExtractUInt({j:String}, k, idx)
+    JSONExtractUInt({j:String}, 'nested', k, idx), JSONExtractUInt({j:String}, k, idx), JSONKey({j:String}, k, idx)
 FROM numbers(30) ORDER BY number;
 
 SELECT 'Nullable and LowCardinality keys';
