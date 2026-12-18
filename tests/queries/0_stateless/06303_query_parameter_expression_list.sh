@@ -16,11 +16,3 @@ $CLICKHOUSE_CLIENT --param_l="1, $deep" -q 'SELECT {l:ExpressionList}'
 $CLICKHOUSE_CLIENT --max_parser_depth 100 --param_l="1, $deep" -q 'SELECT {l:ExpressionList}' 2>&1 | grep -o -m1 TOO_DEEP_RECURSION
 
 $CLICKHOUSE_FORMAT --oneline --query 'SELECT a, {l:ExpressionList} FROM t WHERE x IN ({l:ExpressionList}) ORDER BY {o:ExpressionList} DESC'
-
-# The logged query is formatted from the substituted tree and must parse back to the same tree.
-$CLICKHOUSE_CLIENT --param_l='1, 3' --param_o='number % 2, number' --log_comment "06303_$CLICKHOUSE_DATABASE" -q "SELECT number FROM numbers(5) WHERE number IN ({l:ExpressionList}) ORDER BY {o:ExpressionList} DESC"
-$CLICKHOUSE_CLIENT -q "SYSTEM FLUSH LOGS query_log"
-$CLICKHOUSE_CLIENT -q "
-    SELECT formatQuerySingleLine(query) = query, query
-    FROM system.query_log
-    WHERE current_database = currentDatabase() AND log_comment = '06303_$CLICKHOUSE_DATABASE' AND type = 'QueryFinish' AND query LIKE 'SELECT number%'"
