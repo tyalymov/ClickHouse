@@ -48,6 +48,11 @@ type_and_submit {selec 1}
 expect "Syntax error"
 expect ":) "
 
+# An exception of the parser does not end the session.
+type_and_submit {select 1 limit 1 with ties}
+expect "WITH_TIES_WITHOUT_ORDER_BY"
+expect ":) "
+
 send -- "\033\[200~select   concat('mark','er_c')   as   x\nunion all   select concat('mark','er_d')\033\[201~"
 expect -ex "'er_d'"
 send -- "\r"
