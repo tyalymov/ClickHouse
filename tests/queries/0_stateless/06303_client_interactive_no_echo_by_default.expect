@@ -1,0 +1,70 @@
+#!/usr/bin/expect -f
+
+# The query is not echoed in interactive mode by default: the formatted query comes from the echo only,
+# because `--format-query-on-submit off` is set. The typed text is lowercase with odd spacing and the
+# results are built from split literals, so the patterns cannot match what was typed.
+
+set basedir [file dirname $argv0]
+set basename [file tail $argv0]
+if {[info exists env(CLICKHOUSE_TMP)]} {
+    set CLICKHOUSE_TMP $env(CLICKHOUSE_TMP)
+} else {
+    set CLICKHOUSE_TMP "."
+}
+exp_internal -f $CLICKHOUSE_TMP/$basename.debuglog 0
+set history_file $CLICKHOUSE_TMP/$basename.history
+
+log_user 0
+set timeout 60
+match_max -d 100000
+expect_after {
+    -i $any_spawn_id eof     { exp_continue }
+    -i $any_spawn_id timeout { exit 1 }
+}
+
+# The text is awaited in the editor before `\r` is sent, so that `\r` is not taken for a part of a paste.
+proc type_and_submit {text} {
+    send -- $text
+    expect -ex $text
+    send -- "\r"
+}
+
+proc start {command options} {
+    global basedir history_file spawn_id
+    spawn bash -c "source $basedir/../shell_config.sh ; $command --format-query-on-submit off $options --history_file=$history_file"
+    expect ":) "
+}
+
+set client {$CLICKHOUSE_CLIENT_BINARY $CLICKHOUSE_CLIENT_EXPECT_OPT}
+set local {$CLICKHOUSE_LOCAL --disable_suggestion --progress-table off --progress no --highlight 0}
+
+proc run_query {marker} {
+    type_and_submit "select   concat('mark','er_$marker')   as   x"
+    expect {
+        -ex "SELECT concat('mark', 'er_$marker') AS x" { return 1 }
+        -ex "marker_$marker" { return 0 }
+    }
+}
+
+# By default, the query is not echoed.
+start $client ""
+if {[run_query a]} { exit 1 }
+expect ":) "
+send -- "\4"
+expect eof
+
+# `--echo 1` echoes it formatted.
+start $client "--echo 1"
+if {![run_query b]} { exit 1 }
+expect "marker_b"
+expect ":) "
+send -- "\4"
+expect eof
+
+# `clickhouse-local --verbose` still implies the echo.
+start $local "--verbose"
+if {![run_query c]} { exit 1 }
+expect "marker_c"
+expect ":) "
+send -- "\4"
+expect eof
