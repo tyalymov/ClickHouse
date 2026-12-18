@@ -167,10 +167,10 @@ void TableFunctionEval::parseArguments(const ASTPtr & ast_function, ContextPtr c
     auto substitute_query_parameters = [&](ASTPtr & ast)
     {
         ASTPtr with_scope_parameters = scope_parameters == query_parameters ? nullptr : ast->clone();
-        ReplaceQueryParameterVisitor(query_parameters).visit(ast);
+        ReplaceQueryParameterVisitor(query_parameters, QueryParameterParserLimits::fromSettings(settings)).visit(ast);
         if (!with_scope_parameters)
             return;
-        ReplaceQueryParameterVisitor(scope_parameters).visit(with_scope_parameters);
+        ReplaceQueryParameterVisitor(scope_parameters, QueryParameterParserLimits::fromSettings(settings)).visit(with_scope_parameters);
         if (with_scope_parameters->getTreeHash(/*ignore_aliases=*/ false) != ast->getTreeHash(/*ignore_aliases=*/ false))
             throw Exception(
                 ErrorCodes::UNKNOWN_QUERY_PARAMETER,

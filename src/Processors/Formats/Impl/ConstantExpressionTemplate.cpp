@@ -531,7 +531,8 @@ ConstantExpressionTemplate::Cache::getFromCacheOrConstruct(const DataTypePtr & r
     ASTPtr expression = expression_->clone();
     ReplaceLiteralsVisitor visitor(context, token_info_vec);
     visitor.visit(expression, result_column_type->isNullable() || null_as_default);
-    ReplaceQueryParameterVisitor param_visitor(context->getQueryParameters());
+    ReplaceQueryParameterVisitor param_visitor(
+        context->getQueryParameters(), QueryParameterParserLimits::fromSettings(context->getSettingsRef()));
     param_visitor.visit(expression);
     const bool insert_default_for_null = null_as_default && !canContainNull(*result_column_type);
 

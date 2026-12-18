@@ -1,4 +1,5 @@
 #include <Columns/IColumn.h>
+#include <Core/Settings.h>
 #include <DataTypes/DataTypeCustomSimpleAggregateFunction.h>
 #include <DataTypes/DataTypeFactory.h>
 #include <DataTypes/DataTypeString.h>
@@ -23,10 +24,13 @@
 #include <Parsers/ASTSelectWithUnionQuery.h>
 #include <Parsers/ASTSetQuery.h>
 #include <Parsers/ASTViewTargets.h>
+#include <Parsers/ExpressionListParsers.h>
 #include <Parsers/FieldFromAST.h>
 #include <Parsers/TablePropertiesQueriesASTs.h>
+#include <Parsers/parseQuery.h>
 #include <Analyzer/Utils.h>
 #include <Common/SettingsChanges.h>
+#include <Common/StringUtils.h>
 #include <Common/checkStackSize.h>
 #include <Common/quoteString.h>
 #include <Common/typeid_cast.h>
@@ -35,10 +39,22 @@
 namespace DB
 {
 
+namespace Setting
+{
+    extern const SettingsUInt64 max_query_size;
+    extern const SettingsUInt64 max_parser_depth;
+    extern const SettingsUInt64 max_parser_backtracks;
+}
+
 namespace ErrorCodes
 {
     extern const int UNKNOWN_QUERY_PARAMETER;
     extern const int BAD_QUERY_PARAMETER;
+}
+
+QueryParameterParserLimits QueryParameterParserLimits::fromSettings(const Settings & settings)
+{
+    return {settings[Setting::max_query_size], settings[Setting::max_parser_depth], settings[Setting::max_parser_backtracks]};
 }
 
 /// It is important to keep in mind that in the case of ASTIdentifier, we are changing the shared object itself,
@@ -106,7 +122,7 @@ void ReplaceQueryParameterVisitor::visit(ASTPtr & ast)
             for (const auto & [name, value] : settings->query_parameters)
                 scoped_parameters.insert_or_assign(name, value);
 
-        ReplaceQueryParameterVisitor scoped_visitor(scoped_parameters);
+        ReplaceQueryParameterVisitor scoped_visitor(scoped_parameters, parser_limits);
         scoped_visitor.visitChildren(ast);
         num_replaced_parameters += scoped_visitor.getNumberOfReplacedParameters();
     }
@@ -195,6 +211,44 @@ const String & ReplaceQueryParameterVisitor::getParamValue(const String & name)
 
 namespace
 {
+
+/// The kinds of query parameters that are not data types: the value is SQL text.
+bool isExpressionKind(std::string_view type)
+{
+    while (!type.empty() && isWhitespaceASCII(type.back()))
+        type.remove_suffix(1);
+    return type == "Expression";
+}
+
+/// The first query parameter in a parsed value, or nullptr.
+const ASTQueryParameter * findQueryParameter(const IAST & ast)
+{
+    checkStackSize();
+
+    if (const auto * param = ast.as<ASTQueryParameter>())
+        return param;
+
+    /// An alias parameter is not among the children.
+    if (const auto * with_alias = dynamic_cast<const ASTWithAlias *>(&ast); with_alias && with_alias->parametrised_alias)
+        return with_alias->parametrised_alias.get();
+
+    if (const auto * set_query = ast.as<ASTSetQuery>())
+    {
+        for (const auto & change : set_query->changes)
+        {
+            CustomType custom;
+            if (change.value.tryGet<CustomType>(custom) && std::string_view(custom.getTypeName()) == FieldFromASTImpl::name)
+                if (const auto * param = findQueryParameter(*dynamic_cast<const FieldFromASTImpl &>(custom.getImpl()).ast))
+                    return param;
+        }
+    }
+
+    for (const auto & child : ast.children)
+        if (const auto * param = findQueryParameter(*child))
+            return param;
+
+    return nullptr;
+}
 
 /// Return true if we cannot use cast from Field for this type and need to use cast from String
 bool needCastFromString(const DataTypePtr & type)
@@ -311,6 +365,12 @@ void ReplaceQueryParameterVisitor::visitQueryParameter(ASTPtr & ast)
     const String & type_name = ast_param.type;
     String alias = ast_param.alias;
 
+    if (isExpressionKind(type_name))
+    {
+        visitExpressionParameter(ast);
+        return;
+    }
+
     const auto data_type = DataTypeFactory::instance().get(type_name);
     Field literal = resolveParameterValueAsField(ast_param.name, type_name);
 
@@ -318,6 +378,47 @@ void ReplaceQueryParameterVisitor::visitQueryParameter(ASTPtr & ast)
 
     /// Keep the original alias.
     ast->setAlias(alias);
+}
+
+ASTPtr ReplaceQueryParameterVisitor::parseParameterValue(const ASTQueryParameter & param)
+{
+    if (!parser_limits)
+        throw Exception(ErrorCodes::BAD_QUERY_PARAMETER,
+            "Query parameter {} of kind Expression is not supported in a parameterized view", backQuote(param.name));
+
+    const String & value = getParamValue(param.name);
+    ParserExpressionWithOptionalAlias parser(/*allow_alias_without_as_keyword=*/ false);
+    auto parsed = parseQuery(parser, value.data(), value.data() + value.size(),
+        fmt::format("value of query parameter {} of kind Expression", backQuote(param.name)),
+        parser_limits->max_query_size, parser_limits->max_parser_depth, parser_limits->max_parser_backtracks);
+
+    if (const auto * nested = findQueryParameter(*parsed))
+        throw Exception(ErrorCodes::BAD_QUERY_PARAMETER,
+            "The value of query parameter {} of kind Expression contains query parameter {}; "
+            "parameters are not substituted inside such values",
+            backQuote(param.name), backQuote(nested->name));
+
+    return parsed;
+}
+
+void ReplaceQueryParameterVisitor::visitExpressionParameter(ASTPtr & ast)
+{
+    const auto & param = ast->as<ASTQueryParameter &>();
+    const String name = param.name;
+    const String alias = param.alias;
+
+    ASTPtr value = parseParameterValue(param);
+
+    /// An alias of the parameter replaces the alias of the value.
+    if (!alias.empty())
+    {
+        if (!dynamic_cast<const ASTWithAlias *>(value.get()))
+            throw Exception(ErrorCodes::BAD_QUERY_PARAMETER,
+                "The value of query parameter {} of kind Expression cannot have an alias", backQuote(name));
+        value->setAlias(alias);
+    }
+
+    ast = std::move(value);
 }
 
 void ReplaceQueryParameterVisitor::visitSettingsChanges(SettingsChanges & changes)
@@ -336,6 +437,10 @@ void ReplaceQueryParameterVisitor::visitSettingsChanges(SettingsChanges & change
         const auto * param = ast->as<ASTQueryParameter>();
         if (!param)
             continue; /// Some other AST-valued setting, e.g. `disk = disk(...)`; leave it untouched.
+
+        if (isExpressionKind(param->type))
+            throw Exception(ErrorCodes::BAD_QUERY_PARAMETER,
+                "Query parameter {} of kind Expression cannot be used as a setting value", backQuote(param->name));
 
         change.value = resolveParameterValueAsField(param->name, param->type);
     }

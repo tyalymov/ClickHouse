@@ -116,7 +116,8 @@ static std::optional<EvaluateConstantExpressionColumnResult> evaluateConstantExp
         ast->setAlias("constant_expression");
     }
 
-    ReplaceQueryParameterVisitor param_visitor(context->getQueryParameters());
+    ReplaceQueryParameterVisitor param_visitor(
+        context->getQueryParameters(), QueryParameterParserLimits::fromSettings(context->getSettingsRef()));
     param_visitor.visit(ast);
 
     String result_name;
