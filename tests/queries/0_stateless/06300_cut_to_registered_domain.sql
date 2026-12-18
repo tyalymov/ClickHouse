@@ -22,6 +22,9 @@ FROM
         -- The host is a public suffix
         'co.uk',
         'k12.ak.us',
+        'bo.nordland.no',
+        -- The parent of the suffix `bo.nordland.no` is not a rule
+        'x.bo.nordland.no',
         -- `www` is kept
         'http://www.co.uk/',
         -- Wildcard `*.ck` and exception `!www.ck`

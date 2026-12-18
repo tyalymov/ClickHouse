@@ -24,7 +24,8 @@ const TLDList & getICANNTldList()
 
 struct ICANNSuffixLookup
 {
-    TLDType operator()(std::string_view host) const { return getICANNTldList().lookup(host); }
+    const TLDList & list;
+    TLDType operator()(std::string_view host) const { return list.lookup(host); }
 };
 
 /// Keeps `www.`, unlike `cutToFirstSignificantSubdomain`: the registered domain of `www.co.uk` is `www.co.uk`.
@@ -38,10 +39,27 @@ struct CutToRegisteredDomain
         res_data = data;
         res_size = 0;
 
+        const ICANNSuffixLookup lookup{getICANNTldList()};
+
+        /// `executeCustom` looks up only the text after each dot, so a host that is itself a rule, such as `bo.nordland.no`, is checked here.
+        Pos host_data = nullptr;
+        size_t host_size = 0;
+        ExtractDomain<false, conform_rfc>::execute(data, size, host_data, host_size);
+        if (host_size == 0)
+            return;
+
+        bool is_ip_literal = host_data > data && host_data[-1] == '[';
+        if (!is_ip_literal && lookup({host_data, host_size}) == TLDType::TLD_REGULAR)
+        {
+            res_data = host_data;
+            res_size = host_size;
+            return;
+        }
+
         Pos tmp_data = nullptr;
         size_t tmp_length = 0;
         Pos domain_end = nullptr;
-        ExtractFirstSignificantSubdomain<false, conform_rfc>::executeCustom(ICANNSuffixLookup{}, data, size, tmp_data, tmp_length, &domain_end);
+        ExtractFirstSignificantSubdomain<false, conform_rfc>::executeCustom(lookup, data, size, tmp_data, tmp_length, &domain_end);
 
         if (tmp_length == 0)
             return;
