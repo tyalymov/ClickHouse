@@ -1,5 +1,7 @@
 #include <Columns/ColumnArray.h>
 #include <Columns/ColumnsNumber.h>
+#include <Common/DateLUT.h>
+#include <Common/DateLUTImpl.h>
 #include <Common/IntervalKind.h>
 #include <Common/assert_cast.h>
 #include <DataTypes/DataTypeArray.h>
@@ -12,9 +14,6 @@
 #include <Interpreters/castColumn.h>
 #include <base/arithmeticOverflow.h>
 #include <base/defines.h>
-
-#include <Common/DateLUT.h>
-#include <Common/DateLUTImpl.h>
 
 
 namespace DB
@@ -29,7 +28,6 @@ namespace ErrorCodes
 namespace
 {
 
-/// BigQuery has a limit of the same order.
 constexpr size_t max_elements = 1'000'000;
 
 bool isDateInterval(const IDataType & type)
@@ -168,7 +166,7 @@ REGISTER_FUNCTION(GenerateDateArray)
     FunctionDocumentation::Description description = R"(
 Returns an array of dates from `start` to `end`, both included, `step` apart.
 Each date is the previous one plus `step`.
-With a step in months, quarters or years, the day of the month can only go down after a shorter month: `2024-01-31`, `2024-02-29`, `2024-03-29`.
+With a step in months, quarters or years, a day that does not exist in the next month becomes the last day of that month, and the following dates keep the smaller day: `2024-01-31`, `2024-02-29`, `2024-03-29`.
 A negative `step` gives a descending array.
 The array can have at most 1,000,000 elements.
     )";
@@ -179,7 +177,7 @@ generate_date_array(start, end[, step])
     {
         {"start", "The first date of the array.", {"Date", "Date32"}},
         {"end", "The last date that the array can contain.", {"Date", "Date32"}},
-        {"step", "Optional. The distance between neighbouring dates, in days, weeks, months, quarters or years. Must be a constant and not zero. Default: `INTERVAL 1 DAY`.", {"Interval"}}
+        {"step", "Optional. The distance between neighboring dates, in days, weeks, months, quarters or years. Must be a constant and not zero. Default: `INTERVAL 1 DAY`.", {"Interval"}}
     };
     FunctionDocumentation::ReturnedValue returned_value = {"Returns an array of dates. Its type is `Array(Date32)` if `start` or `end` is `Date32`, otherwise `Array(Date)`.", {"Array(Date)", "Array(Date32)"}};
     FunctionDocumentation::Examples examples =
