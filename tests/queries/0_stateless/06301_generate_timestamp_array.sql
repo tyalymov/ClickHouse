@@ -19,6 +19,8 @@ SELECT generate_timestamp_array(toDateTime('2024-03-07 10:00:00', 'UTC'), toDate
 SELECT toTypeName(generate_timestamp_array(toDateTime64('2024-03-07 10:00:00', 6, 'UTC'), toDateTime64('2024-03-07 10:00:01', 6, 'UTC'), INTERVAL 1 MILLISECOND));
 SELECT toTypeName(generate_timestamp_array(toDateTime64('2024-03-07 10:00:00', 3, 'UTC'), toDateTime64('2024-03-07 10:00:01', 6, 'UTC'), INTERVAL 1 SECOND));
 SELECT toTypeName(generate_timestamp_array(toDateTime('2024-03-07 10:00:00', 'UTC'), toDateTime64('2024-03-07 10:00:01', 3, 'UTC'), INTERVAL 1 SECOND));
+SELECT generate_timestamp_array(toDateTime('2024-03-07 10:00:00', 'UTC'), toDateTime64('2024-03-07 10:00:01.5', 3, 'UTC'), INTERVAL 1 SECOND);
+SELECT generate_timestamp_array(toDateTime64('2024-03-07 10:00:01.5', 1, 'UTC'), toDateTime('2024-03-07 10:00:00', 'UTC'), INTERVAL -1 SECOND);
 
 -- A day is 86400 seconds, also on a daylight saving day
 SELECT generate_timestamp_array(toDateTime('2024-03-30 12:00:00', 'Europe/Amsterdam'), toDateTime('2024-04-01 12:00:00', 'Europe/Amsterdam'), INTERVAL 1 DAY);
@@ -40,6 +42,8 @@ SELECT generate_timestamp_array(toDateTime64('2262-04-11 23:47:16', 9, 'UTC'), t
 
 -- An argument that does not fit the scale of the result
 SELECT generate_timestamp_array(toDateTime64('3000-01-01 00:00:00', 3, 'UTC'), toDateTime64('3000-01-01 00:00:01', 3, 'UTC'), INTERVAL 1 NANOSECOND); -- { serverError DECIMAL_OVERFLOW }
+SELECT generate_timestamp_array(toDateTime64('1500-01-01 00:00:00', 3, 'UTC'), toDateTime64('1500-01-01 00:00:01', 3, 'UTC'), INTERVAL 500000000 NANOSECOND); -- { serverError DECIMAL_OVERFLOW }
+SELECT generate_timestamp_array(toDateTime64('2020-01-01 00:00:00', 9, 'UTC'), toDateTime64('3000-01-01 00:00:00', 3, 'UTC'), INTERVAL 1 DAY); -- { serverError DECIMAL_OVERFLOW }
 
 -- Nullable arguments
 SELECT generate_timestamp_array(NULL, toDateTime('2024-03-07 10:00:00', 'UTC'), INTERVAL 1 HOUR);
