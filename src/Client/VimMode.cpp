@@ -1298,6 +1298,7 @@ void LineReader::setupVimKeybindings(bool allow_editor)
             {
                 /* A pending command must not leak into the next input. */
                 resetVimForNewInput();
+                formatBeforeCommit();
                 return line_editor.invoke(LineEditor::Action::CommitLine, code);
             },
             i);

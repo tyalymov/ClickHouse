@@ -1,0 +1,63 @@
+#!/usr/bin/expect -f
+
+# `clickhouse-local` redraws a submitted ClickHouse query formatted and highlighted, and leaves a query of
+# another dialect as typed. The typed keywords are lowercase, so the bold uppercase `SELECT` is the redraw.
+
+set basedir [file dirname $argv0]
+set basename [file tail $argv0]
+if {[info exists env(CLICKHOUSE_TMP)]} {
+    set CLICKHOUSE_TMP $env(CLICKHOUSE_TMP)
+} else {
+    set CLICKHOUSE_TMP "."
+}
+exp_internal -f $CLICKHOUSE_TMP/$basename.debuglog 0
+set history_file $CLICKHOUSE_TMP/$basename.history
+
+log_user 0
+set timeout 60
+match_max -d 100000
+expect_after {
+    -i $any_spawn_id eof     { exp_continue }
+    -i $any_spawn_id timeout { exit 1 }
+}
+
+# The typed text is highlighted, so the editor is awaited on its last literal.
+proc type_and_submit {text last_literal} {
+    send -- $text
+    expect -ex $last_literal
+    send -- "\r"
+}
+
+proc start {options} {
+    global basedir history_file spawn_id
+    spawn bash -c "source $basedir/../shell_config.sh ; \$CLICKHOUSE_LOCAL --disable_suggestion --progress-table off --progress no --echo 0 $options --history_file=$history_file"
+    expect ":) "
+}
+
+start "--highlight 1"
+type_and_submit {select   concat('mark','er_a')   as   x} "'er_a'"
+expect -- "\033\\\[0;1mSELECT\033\\\[0m"
+expect "marker_a"
+expect ":) "
+
+# A query of another dialect is not formatted.
+type_and_submit {set enable_trino_dialect = 1, dialect = 'trino'} "'trino'"
+expect ":) "
+type_and_submit {select   concat('mark','er_p')   as   x} "'er_p'"
+expect {
+    -ex "SELECT" { exit 1 }
+    -ex "marker_p" {}
+}
+expect ":) "
+send -- "\4"
+expect eof
+
+start "--highlight 1 --format-query-on-submit off"
+type_and_submit {select   concat('mark','er_b')   as   x} "'er_b'"
+expect {
+    -re "\033\\\[0;1mSELECT" { exit 1 }
+    -ex "marker_b" {}
+}
+expect ":) "
+send -- "\4"
+expect eof

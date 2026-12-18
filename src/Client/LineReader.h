@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <unordered_set>
@@ -116,6 +117,10 @@ public:
         Patterns delimiters;
         std::span<char> word_break_characters;
         Highlighter highlighter;
+        /// Called on Enter for an input that is complete: returns the text to show in place of the typed
+        /// one, or nothing. `readLine` still returns the typed text, and the history keeps it.
+        /// Empty by default: `keeper-client` and `clickhouse-disks` show what was typed.
+        std::function<std::optional<String>(const String & text)> format_on_submit = nullptr;
         /// When `in_fd` is not a terminal, the lines are read from it as they are.
         int in_fd = STDIN_FILENO;
         int out_fd = STDOUT_FILENO;
@@ -187,6 +192,13 @@ private:
     /// while this is set: a SQL input would otherwise be sent to the AI agent, or a question run
     /// as SQL.
     bool reading_continuation_line = false;
+
+    const std::function<std::optional<String>(const String & text)> format_on_submit;
+    /// The text as typed, while the editor shows its formatted form at the commit.
+    std::optional<String> text_before_format;
+
+    /// Replaces the edit buffer with its formatted form just before the commit, if it is the whole input.
+    void formatBeforeCommit();
 
     const int in_fd;
 
