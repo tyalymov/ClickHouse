@@ -6009,14 +6009,18 @@ void KeyCondition::extractAtomsFromTree(const RPNBuilderTreeNode & node, const B
     /// For example, `ORDER BY a` and `WHERE a = 1`. Here, the function is "equals".
     if (node.isFunction())
     {
-        /// A direct key match, so with one atom per leaf it wins over the relaxed transforms of the leaf itself.
-        AtomGroup complement_atoms;
-        extractComplementKeyExpressionAtoms(node, info, complement_atoms);
+        extractAtomsFromFunction(node, info, group);
 
-        if (complement_atoms.atoms.empty() || multiple_key_columns_per_condition)
-            extractAtomsFromFunction(node, info, group);
-
-        std::ranges::move(complement_atoms.atoms, std::back_inserter(group.atoms));
+        /// With one atom per leaf, the exact complement atom replaces only relaxed ones.
+        const bool only_relaxed_atoms = std::ranges::all_of(group.atoms, [](const RPNElement & atom) { return atom.relaxed; });
+        if (multiple_key_columns_per_condition || only_relaxed_atoms)
+        {
+            AtomGroup complement_atoms;
+            extractComplementKeyExpressionAtoms(node, info, complement_atoms);
+            if (!multiple_key_columns_per_condition && !complement_atoms.atoms.empty())
+                group.atoms.clear();
+            std::ranges::move(complement_atoms.atoms, std::back_inserter(group.atoms));
+        }
 
         if ((group.atoms.empty() || multiple_key_columns_per_condition) && findKeySubexpression(node, info, /*allow_modulo_legacy=*/ false)
             && node.toFunctionNode().getFunctionBase()->isBooleanValued())

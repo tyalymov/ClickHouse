@@ -26,3 +26,7 @@ float values	10	6	6
 isNotNull	Parts: 1 | Granules: 7
 NOT isNull	Parts: 1 | Granules: 7
 isNull values	14	14
+two columns, one atom per leaf	Parts: 1 | Granules: 3
+two columns values	4	4
+raw column ne	Parts: 1 | Granules: 8
+raw column values	14	14
