@@ -454,7 +454,7 @@ private:
 
     /// For a constant JSON, the constant moves before the first non-constant key lead to the same object
     /// in every row. Indexes the members of that object, so the key of each row is not searched linearly.
-    /// Returns the position of that key move. Leaves `index` empty if the object is not indexed.
+    /// Fills `index` and returns the position of that key move; if the object is not indexed, `index` stays empty.
     template <typename JSONParser>
     static size_t buildKeyIndex(const ColumnsWithTypeAndName & arguments, const typename JSONParser::Element & document,
                                 const VectorWithMemoryTracking<Move> & moves, std::optional<KeyIndex<JSONParser>> & index)
