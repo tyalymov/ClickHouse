@@ -2287,7 +2287,8 @@ void ClientBase::processOrdinaryQuery(String query, ASTPtr parsed_query)
         && connection->getServerRevision(connection_parameters.timeouts) < DBMS_MIN_PROTOCOL_VERSION_WITH_PARAMETERS)
     {
         /// Replace ASTQueryParameter with ASTLiteral for prepared statements.
-        ReplaceQueryParameterVisitor visitor(query_parameters);
+        ReplaceQueryParameterVisitor visitor(
+            query_parameters, QueryParameterParserLimits::fromSettings(client_context->getSettingsRef()));
         visitor.visit(parsed_query);
 
         /// Get new query after substitutions.
@@ -2304,7 +2305,8 @@ void ClientBase::processOrdinaryQuery(String query, ASTPtr parsed_query)
             /// Replace query parameters because AST cannot be serialized otherwise.
             if (!query_parameters.empty())
             {
-                ReplaceQueryParameterVisitor visitor(query_parameters);
+                ReplaceQueryParameterVisitor visitor(
+                    query_parameters, QueryParameterParserLimits::fromSettings(client_context->getSettingsRef()));
                 visitor.visit(parsed_query);
             }
 
@@ -3217,7 +3219,8 @@ void ClientBase::processInsertQuery(String query, ASTPtr parsed_query)
         && connection->getServerRevision(connection_parameters.timeouts) < DBMS_MIN_PROTOCOL_VERSION_WITH_PARAMETERS)
     {
         /// Replace ASTQueryParameter with ASTLiteral for prepared statements.
-        ReplaceQueryParameterVisitor visitor(query_parameters);
+        ReplaceQueryParameterVisitor visitor(
+            query_parameters, QueryParameterParserLimits::fromSettings(client_context->getSettingsRef()));
         visitor.visit(parsed_query);
 
         /// Get new query after substitutions.
