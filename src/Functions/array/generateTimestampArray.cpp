@@ -13,7 +13,6 @@
 #include <Functions/FunctionHelpers.h>
 #include <Functions/IFunction.h>
 #include <Interpreters/castColumn.h>
-#include <base/arithmeticOverflow.h>
 
 
 namespace DB
@@ -23,6 +22,7 @@ namespace ErrorCodes
 {
     extern const int ARGUMENT_OUT_OF_BOUND;
     extern const int BAD_ARGUMENTS;
+    extern const int DECIMAL_OVERFLOW;
 }
 
 namespace
@@ -106,13 +106,26 @@ public:
         const auto & element_type = assert_cast<const DataTypeArray &>(*result_type).getNestedType();
         UInt32 scale = tryGetDecimalScale(*element_type).value_or(0);
         DataTypePtr internal_type = make_intrusive<DataTypeDateTime64>(scale, dynamic_cast<const TimezoneMixin &>(*element_type));
-        ColumnPtr start = castColumn(arguments[0], internal_type);
-        ColumnPtr end = castColumn(arguments[1], internal_type);
 
-        /// The length of the step in ticks is exact, because `scale` is not less than the scale of the unit.
-        Int64 step_ticks;
-        if (common::mulOverflow(step, kind.toAvgNanoseconds() / DecimalUtils::scaleMultiplier<Int64>(9 - scale), step_ticks))
-            step_ticks = step > 0 ? std::numeric_limits<Int64>::max() : std::numeric_limits<Int64>::min();
+        /// Not `castColumn`, because it saturates a value that does not fit the result scale.
+        const Int64 multipliers[2] = {
+            DecimalUtils::scaleMultiplier<Int64>(scale - tryGetDecimalScale(*arguments[0].type).value_or(0)),
+            DecimalUtils::scaleMultiplier<Int64>(scale - tryGetDecimalScale(*arguments[1].type).value_or(0))};
+        auto rescale = [&](size_t arg, size_t row)
+        {
+            Int128 value = Int128(arguments[arg].column->getInt(row)) * multipliers[arg];
+            if (value != static_cast<Int64>(value))
+                throw Exception(
+                    ErrorCodes::DECIMAL_OVERFLOW,
+                    "Argument {} of function {} cannot be represented with the scale {} of the result",
+                    arg + 1,
+                    getName(),
+                    scale);
+            return value;
+        };
+
+        /// `Int128`, because the step in ticks can exceed `Int64`; the scale is not less than the scale of the unit.
+        const Int128 step_ticks = Int128(step) * (kind.toAvgNanoseconds() / DecimalUtils::scaleMultiplier<Int64>(9 - scale));
 
         auto ticks = internal_type->createColumn();
         auto & data = assert_cast<ColumnDateTime64 &>(*ticks).getData();
@@ -121,8 +134,8 @@ public:
 
         for (size_t row = 0; row < input_rows_count; ++row)
         {
-            Int64 value = start->getInt(row);
-            const Int64 last = end->getInt(row);
+            Int128 value = rescale(0, row);
+            const Int128 last = rescale(1, row);
             const size_t row_begin = data.size();
             while (step > 0 ? value <= last : value >= last)
             {
@@ -132,9 +145,8 @@ public:
                         "Function {} cannot return an array of more than {} elements",
                         getName(),
                         max_elements);
-                data.push_back(value);
-                if (common::addOverflow(value, step_ticks, value))
-                    break;
+                data.push_back(static_cast<Int64>(value));
+                value += step_ticks;
             }
             offsets_data[row] = data.size();
         }

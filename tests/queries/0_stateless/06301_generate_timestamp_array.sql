@@ -34,6 +34,13 @@ SELECT generate_timestamp_array(toDateTime64('2262-04-11 23:47:15', 9, 'UTC'), t
 SELECT generate_timestamp_array(toDateTime('2024-03-07 10:00:00', 'UTC'), toDateTime('2024-03-07 12:00:00', 'UTC'), INTERVAL 9223372036854775807 DAY);
 SELECT generate_timestamp_array(toDateTime('2106-02-07 06:28:13', 'UTC'), toDateTime('2106-02-07 06:28:15', 'UTC'), INTERVAL 1 SECOND);
 
+-- A step longer than `Int64` nanoseconds from the other side of 1970
+SELECT generate_timestamp_array(toDateTime64('1960-01-01 00:00:00', 9, 'UTC'), toDateTime64('2262-04-11 23:47:16', 9, 'UTC'), INTERVAL 2562048 HOUR);
+SELECT generate_timestamp_array(toDateTime64('2262-04-11 23:47:16', 9, 'UTC'), toDateTime64('1960-01-01 00:00:00', 9, 'UTC'), INTERVAL -2562048 HOUR);
+
+-- An argument that does not fit the scale of the result
+SELECT generate_timestamp_array(toDateTime64('3000-01-01 00:00:00', 3, 'UTC'), toDateTime64('3000-01-01 00:00:01', 3, 'UTC'), INTERVAL 1 NANOSECOND); -- { serverError DECIMAL_OVERFLOW }
+
 -- Nullable arguments
 SELECT generate_timestamp_array(NULL, toDateTime('2024-03-07 10:00:00', 'UTC'), INTERVAL 1 HOUR);
 
