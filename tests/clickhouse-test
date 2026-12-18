@@ -4421,6 +4421,8 @@ class TestCase:
             description_full += "Database: " + self.testcase_args.testcase_database
             if self.protocol != "native":
                 description_full += "\nProtocol: " + self.protocol
+            if self.testcase_args.testcase_user:
+                description_full += f"\nGrants: {self.grants_file} (`--rbac-generate` rewrites it)"
 
         result.description = description_full
         return result
