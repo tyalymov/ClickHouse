@@ -679,7 +679,7 @@ protected:
     bool is_interactive = false; /// Use either interactive line editing interface or batch mode.
     bool delayed_interactive = false;
 
-    bool echo_queries = false; /// Print queries before execution (defaults to on in interactive mode, off in batch mode).
+    bool echo_queries = false; /// Print queries before execution (off by default).
     bool echo_query_formatted = false; /// Format echoed queries (defaults to on in interactive mode, off in batch mode).
     bool echo_query_id = false; /// Print query_id before execution (defaults to on in interactive mode, off in batch mode).
     String echo_query_separator; /// Optional separator printed before the formatted echoed query (empty = disabled).

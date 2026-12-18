@@ -4189,11 +4189,12 @@ void ClientBase::setupEchoAndHighlightSettings(bool verbose_implies_echo)
 {
     const auto & config = getClientConfiguration();
 
-    /// By default, echoing and formatting are enabled in interactive mode and disabled in batch mode.
-    /// In `clickhouse-local`, `--verbose` enables echoing as well (historical behavior, opt-in here).
+    /// The query is not echoed by default: in interactive mode it is shown formatted in the prompt
+    /// (`format-query-on-submit`). `echo-formatted` and `echo-query-id` are on in interactive mode.
+    /// In `clickhouse-local`, `--verbose` enables echoing (historical behavior, opt-in here).
     /// ConfigHelper::getBool treats the self-closing (empty) tag form (e.g. <echo/>)
     /// as `true`, which raw Poco boolean parsing would reject.
-    const bool echo_default = is_interactive || (verbose_implies_echo && config.getBool("verbose", false));
+    const bool echo_default = verbose_implies_echo && config.getBool("verbose", false);
     echo_queries = ConfigHelper::getBool(config, "echo", echo_default);
     echo_query_formatted = ConfigHelper::getBool(config, "echo-formatted", is_interactive);
     echo_query_id = ConfigHelper::getBool(config, "echo-query-id", is_interactive);
@@ -7896,7 +7897,7 @@ void ClientBase::addCommonOptions(OptionsDescription & options_description)
         ("memory-usage", po::value<std::string>()->implicit_value("default")->default_value("none"), "Print memory usage to stderr in non-interactive mode (for benchmarks). Values: 'none', 'default', 'readable'")
         ("chime", po::value<UInt64>()->implicit_value(5)->default_value(5), "Emit the ASCII `BEL` control character (`\\x07`) to stderr when a query finishes (on success and on error) after running for at least this many seconds. Useful to alert when a long-running query completes. Default: 5 seconds (also used when `--chime` is passed without a value). Pass `--chime 0` to disable. Only emitted when stderr is attached to a terminal; redirected stderr (file, pipe) is left untouched. Whether the terminal makes a sound or visual flash depends on the terminal's user preferences.")
 
-        ("echo", po::value<bool>()->implicit_value(true), "Print queries before execution. Enabled by default in interactive mode, disabled in batch mode.")
+        ("echo", po::value<bool>()->implicit_value(true), "Print queries before execution. Disabled by default (in `clickhouse-local`, `--verbose` enables it).")
         ("echo-formatted", po::value<bool>()->implicit_value(true), "Format the echoed queries. Enabled by default in interactive mode, disabled in batch mode.")
         ("echo-query-id", po::value<bool>()->implicit_value(true), "Print the query_id before execution. Enabled by default in interactive mode, disabled in batch mode.")
         ("echo-query-separator", po::value<std::string>(), "Print this separator before the formatted echoed query (requires --echo-formatted). Empty by default (disabled).")

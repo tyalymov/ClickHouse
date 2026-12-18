@@ -41,7 +41,7 @@ proc type_and_submit {text} {
     send -- "\r"
 }
 
-spawn bash -c "source $basedir/../shell_config.sh ; \$CLICKHOUSE_CLIENT_BINARY \$CLICKHOUSE_CLIENT_EXPECT_OPT --history_file=$history_file"
+spawn bash -c "source $basedir/../shell_config.sh ; \$CLICKHOUSE_CLIENT_BINARY \$CLICKHOUSE_CLIENT_EXPECT_OPT --echo --history_file=$history_file"
 expect ":) "
 
 type_and_submit {CREATE TABLE d_command (col_alpha UInt64, col_beta String) ENGINE = Memory}
