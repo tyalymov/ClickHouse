@@ -235,8 +235,6 @@ namespace ErrorCodes
     extern const int CANNOT_CREATE_DIRECTORY;
     extern const int TIMEOUT_EXCEEDED;
     extern const int CANNOT_APPEND_TO_FILE;
-    extern const int TOO_DEEP_RECURSION;
-    extern const int TOO_SLOW_PARSING;
 }
 
 }
@@ -4258,30 +4256,31 @@ std::optional<String> ClientBase::formatQueryOnSubmit(const String & text) const
     ASTPtr ast;
     const char * pos = query.data();
     String error_message;
-    /// The parser limits throw even here, and an exception from the key handler would end the session.
-    /// The text is left as typed: the query runs right after this and reports the same error.
+    String formatted;
+    /// The parser throws on some invalid queries (`WITH TIES` without `ORDER BY`, the parser limits), and an exception
+    /// from the key handler would end the session. The text is left as typed: the query runs right after this and
+    /// reports the same error.
     try
     {
         ast = tryParseQuery(
             parser, pos, query.data() + query.size(), error_message, /* hilite */ false, /* description */ "",
             /* allow_multi_statements */ false, settings[Setting::max_query_size], settings[Setting::max_parser_depth],
             settings[Setting::max_parser_backtracks], /* skip_insignificant */ true);
+
+        if (!ast)
+            return {};
+
+        /// The AST does not print the inline data.
+        if (const auto * insert = ast->as<ASTInsertQuery>(); insert && insert->hasInlinedData())
+            return {};
+
+        formatted = formatQueryForDisplay(*ast);
     }
-    catch (const Exception & e)
+    catch (const Exception &)
     {
-        if (e.code() != ErrorCodes::TOO_DEEP_RECURSION && e.code() != ErrorCodes::TOO_SLOW_PARSING)
-            throw;
         return {};
     }
 
-    if (!ast)
-        return {};
-
-    /// The AST does not print the inline data.
-    if (const auto * insert = ast->as<ASTInsertQuery>(); insert && insert->hasInlinedData())
-        return {};
-
-    String formatted = formatQueryForDisplay(*ast);
     formatted += terminator;
     /// A literal such as `x'A0'` is printed as the raw bytes, which the editor cannot show.
     if (formatted == text || !UTF8::isValidUTF8(reinterpret_cast<const UInt8 *>(formatted.data()), formatted.size()))
