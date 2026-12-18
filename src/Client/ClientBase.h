@@ -99,6 +99,13 @@ class WriteBufferFromFileDescriptor;
 struct Settings;
 struct MergeTreeSettings;
 
+enum class FormatQueryOnSubmit : uint8_t
+{
+    Off,
+    Always,
+    WhenSingleLine,
+};
+
 /**
  * The base class which encapsulates the core functionality of a client.
  * Can be used in a standalone application (clickhouse-client or clickhouse-local),
@@ -237,10 +244,17 @@ protected:
     /// Echo the query before execution, honoring the echo, echo-formatted and highlight settings.
     void echoQuery(std::string_view full_query, const ASTPtr & parsed_query);
 
+    /// The text of a query as the formatted echo shows it.
+    static String formatQueryForDisplay(const IAST & ast);
+
+    /// The formatted form of the query submitted in the prompt, or nothing if it is to be shown as typed.
+    std::optional<String> formatQueryOnSubmit(const String & text) const;
+
     /// Resolve echo, echo-formatted, echo-query-id and highlight settings from the configuration,
     /// using interactive-mode-aware defaults. Must be called after is_interactive is determined.
     /// `clickhouse-local` historically makes `--verbose` imply query echoing; other clients do not,
     /// so the implication is opt-in via `verbose_implies_echo`.
+    /// Also resolves `format-query-on-submit` and throws `BAD_ARGUMENTS` on an unknown value.
     void setupEchoAndHighlightSettings(bool verbose_implies_echo = false);
 
     bool executeMultiQuery(const String & all_queries_text);
@@ -669,6 +683,7 @@ protected:
     bool echo_query_formatted = false; /// Format echoed queries (defaults to on in interactive mode, off in batch mode).
     bool echo_query_id = false; /// Print query_id before execution (defaults to on in interactive mode, off in batch mode).
     String echo_query_separator; /// Optional separator printed before the formatted echoed query (empty = disabled).
+    FormatQueryOnSubmit format_query_on_submit = FormatQueryOnSubmit::WhenSingleLine; /// What to show in the prompt for a submitted query in interactive mode.
     bool highlight_queries = true; /// Highlight the command prompt and the echoed queries.
     bool ignore_error = false; /// In case of errors, report the error, continue to the next query and do not fail the run. Only applicable for non-interactive mode.
     bool inline_insert_data = false; /// Send INSERT data as is in the query text instead of converting to native blocks.

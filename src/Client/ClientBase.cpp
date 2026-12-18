@@ -42,6 +42,7 @@
 #include <Common/getUserHomePath.h>
 #include <Common/logger_useful.h>
 #include <Common/typeid_cast.h>
+#include <Common/isValidUTF8.h>
 #include <Common/TerminalSize.h>
 #include <Common/StringUtils.h>
 #include <Common/filesystemHelpers.h>
@@ -234,6 +235,8 @@ namespace ErrorCodes
     extern const int CANNOT_CREATE_DIRECTORY;
     extern const int TIMEOUT_EXCEEDED;
     extern const int CANNOT_APPEND_TO_FILE;
+    extern const int TOO_DEEP_RECURSION;
+    extern const int TOO_SLOW_PARSING;
 }
 
 }
@@ -4196,6 +4199,93 @@ void ClientBase::setupEchoAndHighlightSettings(bool verbose_implies_echo)
     echo_query_id = ConfigHelper::getBool(config, "echo-query-id", is_interactive);
     echo_query_separator = config.getString("echo-query-separator", "");
     highlight_queries = ConfigHelper::getBool(config, "highlight", true);
+
+    const String format_on_submit = config.getString("format-query-on-submit", "when-single-line");
+    if (format_on_submit == "off")
+        format_query_on_submit = FormatQueryOnSubmit::Off;
+    else if (format_on_submit == "always")
+        format_query_on_submit = FormatQueryOnSubmit::Always;
+    else if (format_on_submit == "when-single-line")
+        format_query_on_submit = FormatQueryOnSubmit::WhenSingleLine;
+    else
+        throw Exception(
+            ErrorCodes::BAD_ARGUMENTS,
+            "Unknown value of format-query-on-submit: '{}'. Expected one of: off, always, when-single-line",
+            format_on_submit);
+}
+
+
+String ClientBase::formatQueryForDisplay(const IAST & ast)
+{
+    WriteBufferFromOwnString res_buf;
+    IAST::FormatSettings format_settings(/* one_line */ false);
+    format_settings.show_secrets = true;
+    format_settings.print_pretty_type_names = true;
+    ast.format(res_buf, format_settings);
+    res_buf.finalize();
+    return res_buf.str();
+}
+
+
+std::optional<String> ClientBase::formatQueryOnSubmit(const String & text) const
+{
+    if (format_query_on_submit == FormatQueryOnSubmit::WhenSingleLine && text.contains('\n'))
+        return {};
+
+    const auto & settings = client_context->getSettingsRef();
+    if (settings[Setting::dialect] != Dialect::clickhouse)
+        return {};
+
+    /// The terminators of `runInteractive`: `\G` is not SQL, and `;` is kept so that the delimiter
+    /// state of the line does not change.
+    std::string_view query = text;
+    while (!query.empty() && isWhitespaceASCII(query.back()))
+        query.remove_suffix(1);
+    std::string_view terminator;
+    for (std::string_view candidate : {"\\G;", "\\G", ";"})
+    {
+        if (query.ends_with(candidate))
+        {
+            terminator = candidate;
+            query.remove_suffix(candidate.size());
+            break;
+        }
+    }
+
+    /// `implicit_select` is off: otherwise the client commands (`exit`, `ls`, ...) would be shown as `SELECT exit`.
+    ParserQuery parser(query.data() + query.size(), settings[Setting::allow_settings_after_format_in_insert], /* implicit_select_ */ false);
+    ASTPtr ast;
+    const char * pos = query.data();
+    String error_message;
+    /// The parser limits throw even here, and an exception from the key handler would end the session.
+    /// The text is left as typed: the query runs right after this and reports the same error.
+    try
+    {
+        ast = tryParseQuery(
+            parser, pos, query.data() + query.size(), error_message, /* hilite */ false, /* description */ "",
+            /* allow_multi_statements */ false, settings[Setting::max_query_size], settings[Setting::max_parser_depth],
+            settings[Setting::max_parser_backtracks], /* skip_insignificant */ true);
+    }
+    catch (const Exception & e)
+    {
+        if (e.code() != ErrorCodes::TOO_DEEP_RECURSION && e.code() != ErrorCodes::TOO_SLOW_PARSING)
+            throw;
+        return {};
+    }
+
+    if (!ast)
+        return {};
+
+    /// The AST does not print the inline data.
+    if (const auto * insert = ast->as<ASTInsertQuery>(); insert && insert->hasInlinedData())
+        return {};
+
+    String formatted = formatQueryForDisplay(*ast);
+    formatted += terminator;
+    /// A literal such as `x'A0'` is printed as the raw bytes, which the editor cannot show.
+    if (formatted == text || !UTF8::isValidUTF8(reinterpret_cast<const UInt8 *>(formatted.data()), formatted.size()))
+        return {};
+    return formatted;
 }
 
 
@@ -4204,13 +4294,7 @@ void ClientBase::echoQuery(std::string_view full_query, const ASTPtr & parsed_qu
     String text;
     if (echo_query_formatted && parsed_query)
     {
-        WriteBufferFromOwnString res_buf;
-        IAST::FormatSettings format_settings(/* one_line */ false);
-        format_settings.show_secrets = true;
-        format_settings.print_pretty_type_names = true;
-        parsed_query->format(res_buf, format_settings);
-        res_buf.finalize();
-        text = res_buf.str();
+        text = formatQueryForDisplay(*parsed_query);
     }
     else
     {
@@ -7816,6 +7900,7 @@ void ClientBase::addCommonOptions(OptionsDescription & options_description)
         ("echo-formatted", po::value<bool>()->implicit_value(true), "Format the echoed queries. Enabled by default in interactive mode, disabled in batch mode.")
         ("echo-query-id", po::value<bool>()->implicit_value(true), "Print the query_id before execution. Enabled by default in interactive mode, disabled in batch mode.")
         ("echo-query-separator", po::value<std::string>(), "Print this separator before the formatted echoed query (requires --echo-formatted). Empty by default (disabled).")
+        ("format-query-on-submit", po::value<std::string>(), "In interactive mode, replace the query in the prompt with its formatted form when it is submitted: off, always, when-single-line (only a query typed on one line). Default: when-single-line.")
 
         ("log-level", po::value<std::string>(), "Log level")
         ("server_logs_file", po::value<std::string>(), "Write server logs to specified file")
@@ -7984,6 +8069,8 @@ void ClientBase::addOptionsToTheClientConfiguration(const CommandLineOptions & o
         getClientConfiguration().setBool("echo-query-id", options["echo-query-id"].as<bool>());
     if (options.contains("echo-query-separator"))
         getClientConfiguration().setString("echo-query-separator", options["echo-query-separator"].as<std::string>());
+    if (options.contains("format-query-on-submit"))
+        getClientConfiguration().setString("format-query-on-submit", options["format-query-on-submit"].as<std::string>());
     if (options.contains("disable_suggestion"))
         getClientConfiguration().setBool("disable_suggestion", true);
     if (options.contains("wait_for_suggestions_to_load"))
@@ -8098,6 +8185,17 @@ void ClientBase::remapClientConfigurationAliases()
     {
         if (!config.has(dashed_key) && config.has(underscore_key))
             config.setBool(dashed_key, ConfigHelper::getBool(config, underscore_key));
+    }
+
+    static constexpr std::pair<const char *, const char *> string_aliases[] =
+    {
+        {"format_query_on_submit", "format-query-on-submit"},
+    };
+
+    for (const auto & [underscore_key, dashed_key] : string_aliases)
+    {
+        if (!config.has(dashed_key) && config.has(underscore_key))
+            config.setString(dashed_key, config.getString(underscore_key));
     }
 }
 
@@ -8354,6 +8452,9 @@ void ClientBase::runInteractive()
         .delimiters = query_delimiters,
         .word_break_characters = word_break_characters,
         .highlighter = highlight_callback,
+        .format_on_submit = format_query_on_submit == FormatQueryOnSubmit::Off
+            ? nullptr
+            : std::function<std::optional<String>(const String &)>([this](const String & text) { return formatQueryOnSubmit(text); }),
         .in_fd = stdin_fd,
         .out_fd = stdout_fd,
         .err_fd = stderr_fd,

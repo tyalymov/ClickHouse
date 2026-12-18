@@ -798,6 +798,7 @@ LineReader::LineReader(Options && options)
     , multiline(options.multiline)
     , extenders(std::move(options.extenders))
     , delimiters(std::move(options.delimiters))
+    , format_on_submit(std::move(options.format_on_submit))
     , in_fd(options.in_fd)
     , line_editor(options.in_fd, options.out_fd, options.err_fd)
     , highlighter(std::move(options.highlighter))
@@ -1202,6 +1203,7 @@ LineReader::LineReader(Options && options)
         if (!last_is_delimiter && ((highlighter && multiline) || hasInputData()))
             return line_editor.invoke(LineEditor::Action::NewLine, code);
         last_is_delimiter = false;
+        formatBeforeCommit();
         return line_editor.invoke(LineEditor::Action::CommitLine, code);
     };
     /// bind C-j to ENTER action.
@@ -1680,9 +1682,39 @@ void LineReader::suppressHintsForDisplayedLine()
     suppress_hints_for_text = line_editor.getText();
 }
 
+void LineReader::formatBeforeCommit()
+{
+    if (!format_on_submit || reading_continuation_line || ai_mode || isAIChatLine(line_editor.getText()))
+        return;
+
+    String text = line_editor.getText();
+    String trimmed = text;
+    trimTrailingWhitespace(trimmed);
+    for (const auto * extender : extenders)
+        if (trimmed.ends_with(extender))
+            return;
+
+    if (multiline)
+    {
+        bool has_delimiter = false;
+        for (const auto * delimiter : delimiters)
+            has_delimiter |= trimmed.ends_with(delimiter);
+        if (!has_delimiter)
+            return;
+    }
+
+    auto formatted = format_on_submit(text);
+    if (!formatted || *formatted == text)
+        return;
+
+    text_before_format = std::move(text);
+    line_editor.setText(*formatted, -1);
+}
+
 LineReader::InputStatus LineReader::readOneLine(const String & prompt)
 {
     input.clear();
+    text_before_format.reset();
 
     /// Every input starts in insert mode without a pending vim command, however the previous one ended.
     if (vim)
@@ -1710,6 +1742,9 @@ LineReader::InputStatus LineReader::readOneLine(const String & prompt)
         case LineEditor::InputResult::TerminalLost:
             return INPUT_LOST;
     }
+
+    if (text_before_format)
+        input = std::move(*text_before_format);
 
     trimTrailingWhitespace(input);
     return INPUT_LINE;

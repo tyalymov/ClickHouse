@@ -79,6 +79,9 @@
          further override is possible with &#45;&#45;echo-formatted. -->
     <!-- <echo_formatted>false</echo_formatted> -->
 
+    <!-- Replace a submitted query in the prompt with its formatted form: off, always, when-single-line. -->
+    <!-- <format_query_on_submit>off</format_query_on_submit> -->
+
     <!-- Toggle syntax highlighting of the command prompt and the echoed queries. -->
     <!-- <highlight>false</highlight> -->
 
