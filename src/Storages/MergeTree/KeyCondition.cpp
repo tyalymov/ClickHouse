@@ -69,6 +69,7 @@
 #include <base/itoa.h>
 
 #include <algorithm>
+#include <iterator>
 #include <ranges>
 #include <span>
 #include <stack>
@@ -6008,7 +6009,14 @@ void KeyCondition::extractAtomsFromTree(const RPNBuilderTreeNode & node, const B
     /// For example, `ORDER BY a` and `WHERE a = 1`. Here, the function is "equals".
     if (node.isFunction())
     {
-        extractAtomsFromFunction(node, info, group);
+        /// A direct key match, so with one atom per leaf it wins over the relaxed transforms of the leaf itself.
+        AtomGroup complement_atoms;
+        extractComplementKeyExpressionAtoms(node, info, complement_atoms);
+
+        if (complement_atoms.atoms.empty() || multiple_key_columns_per_condition)
+            extractAtomsFromFunction(node, info, group);
+
+        std::ranges::move(complement_atoms.atoms, std::back_inserter(group.atoms));
 
         if ((group.atoms.empty() || multiple_key_columns_per_condition) && findKeySubexpression(node, info, /*allow_modulo_legacy=*/ false)
             && node.toFunctionNode().getFunctionBase()->isBooleanValued())
@@ -7222,6 +7230,68 @@ void KeyCondition::extractBareColumnAtoms(const RPNBuilderTreeNode & node, const
         zero,
         /*allow_relaxed_pruning=*/ false,
         group);
+}
+
+void KeyCondition::extractComplementKeyExpressionAtoms(const RPNBuilderTreeNode & node, const BuildInfo & info, AtomGroup & group)
+{
+    /// `NOT (str = '1')` and `str != '1'` reach here as `notEquals(str, '1')`: the `not` is folded before the key is
+    /// known. With `ORDER BY str = '1'` that leaf is exactly `key = 0`, the mirror of `extractBareColumnAtoms`.
+    const auto * dag_node = node.getDAGNode();
+    if (!dag_node || dag_node->type != ActionsDAG::ActionType::FUNCTION)
+        return;
+
+    const String func_name = dag_node->function_base->getName();
+    const auto inverse_it = inverse_relations.find(func_name);
+    if (inverse_it == inverse_relations.end())
+        return;
+
+    /// `x >= 0.5` is not `less(x, 0.5) = 0`: both are false for NaN.
+    if (isFloatComparison(func_name, dag_node->children))
+        return;
+
+    /// For `Nullable` keep today's analysis, as `extractBareColumnAtoms` does. This also excludes `Variant` and `Dynamic`
+    /// comparisons, which return `Nullable` and can hide a NaN.
+    if (removeLowCardinality(dag_node->result_type)->isNullable() || !dag_node->function_base->isBooleanValued())
+        return;
+
+    /// The name of `F(args)` differs from the name of `G(args)` only in the function name.
+    const String leaf_name = node.getColumnName();
+    chassert(leaf_name.starts_with(func_name + "("));
+    const String & complement_func_name = inverse_it->second;
+    const String complement_name = complement_func_name + leaf_name.substr(func_name.size());
+    const auto key_column_it = key_columns.find(complement_name);
+    if (key_column_it == key_columns.end())
+        return;
+
+    /// A skip index holds `F(args)` as an alias over a function node, so unwrap it; this also rejects a table column
+    /// that is only named like the expression.
+    bool is_key_function = false;
+    for (const auto & candidate : info.key_expr->getNodes())
+    {
+        if (candidate.result_name != complement_name)
+            continue;
+
+        const auto * unwrapped = candidate.getWithoutAlias();
+        is_key_function = unwrapped->type == ActionsDAG::ActionType::FUNCTION
+            && unwrapped->function_base->getName() == complement_func_name && unwrapped->function_base->isBooleanValued();
+        break;
+    }
+    if (!is_key_function)
+        return;
+
+    /// The explicit predicate `F(args) = 0`, built directly because the key column is matched by name.
+    const ComparisonAtomCandidate candidate{
+        .key_column_num = key_column_it->second,
+        .key_expr_type = info.key_expr->getSampleBlock().getByName(complement_name).type,
+        .monotonic_functions_chain = {},
+        .argument_num_of_space_filling_curve = std::nullopt,
+        .const_value = Field(UInt64(0)),
+        .const_type = make_intrusive<DataTypeUInt8>(),
+        .const_is_fixed_string = false,
+        .is_relaxed = false,
+        .reverse_comparison = false};
+    if (auto atom = tryBuildComparisonAtom(candidate, "equals", node.getContext()))
+        group.atoms.emplace_back(std::move(*atom));
 }
 
 
