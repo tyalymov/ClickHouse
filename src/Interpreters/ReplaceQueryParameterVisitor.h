@@ -4,6 +4,8 @@
 #include <Core/Types.h>
 #include <Parsers/IAST_fwd.h>
 
+#include <optional>
+
 namespace DB
 {
 
@@ -11,14 +13,29 @@ class ASTQueryParameter;
 class ASTSetQuery;
 class Field;
 class SettingsChanges;
+struct Settings;
+
+/// Parser limits for the values of `Expression` parameters.
+struct QueryParameterParserLimits
+{
+    size_t max_query_size = 0;
+    size_t max_parser_depth = 0;
+    size_t max_parser_backtracks = 0;
+
+    static QueryParameterParserLimits fromSettings(const Settings & settings);
+};
 
 /// Visit substitutions in a query, replace ASTQueryParameter with ASTLiteral.
+/// Replace `Expression` parameters with the parsed AST of their values.
 /// Rebuild ASTIdentifiers if some parts are ASTQueryParameter.
 class ReplaceQueryParameterVisitor
 {
 public:
-    explicit ReplaceQueryParameterVisitor(const NameToNameMap & parameters)
+    /// Without `parser_limits`, a parameter of kind `Expression` is refused.
+    explicit ReplaceQueryParameterVisitor(
+        const NameToNameMap & parameters, std::optional<QueryParameterParserLimits> parser_limits_ = {})
         : query_parameters(parameters)
+        , parser_limits(parser_limits_)
     {}
 
     void visit(ASTPtr & ast);
@@ -32,12 +49,15 @@ public:
 
 private:
     const NameToNameMap & query_parameters;
+    std::optional<QueryParameterParserLimits> parser_limits;
     size_t num_replaced_parameters = 0;
 
     const String & getParamValue(const String & name);
     void resolveParameterizedAlias(ASTPtr & ast);
     void visitIdentifier(ASTPtr & ast);
     void visitQueryParameter(ASTPtr & ast);
+    void visitExpressionParameter(ASTPtr & ast);
+    ASTPtr parseParameterValue(const ASTQueryParameter & param);
     void visitSetQuery(ASTSetQuery & set_query);
     void visitChildren(ASTPtr & ast);
 

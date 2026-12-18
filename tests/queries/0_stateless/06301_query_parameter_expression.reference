@@ -1,0 +1,17 @@
+0
+2
+4
+a\'b
+2
+0
+2
+4
+0
+400
+1
+TOO_DEEP_RECURSION
+1
+TOO_SLOW_PARSING
+51
+Max query size exceeded
+SELECT {e:Expression} AS z FROM t WHERE {c:Expression}
