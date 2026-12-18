@@ -2824,6 +2824,7 @@ class TestCase:
                 )
 
         testcase_args.testcase_basename = testcase_basename
+        testcase_args.testcase_user = None
 
         if testcase_args.database:
             database = testcase_args.database
@@ -2855,6 +2856,14 @@ class TestCase:
                 + get_db_engine(testcase_args, database),
                 settings=get_create_database_settings(args, testcase_args),
             )
+
+            if self.grants_file:
+                # Named as the database, so stdout normalisation turns it into `default` too.
+                # No `IF NOT EXISTS`: a name collision must fail.
+                clickhouse_execute(args, f"CREATE USER {database} IDENTIFIED WITH no_password")
+                testcase_args.testcase_user = database
+                for grant in read_grants_file(self.grants_file, database):
+                    clickhouse_execute(args, grant)
 
             os.environ["CLICKHOUSE_DATABASE"] = database
             # Set temporary directory to match the randomly generated database,
@@ -3442,6 +3451,14 @@ class TestCase:
 
         file_suffix = f".{os.getpid()}" if is_concurrent else ""
         self.reference_file = self.get_reference_file(args, suite.suite_path, self.name)
+        grants_file = os.path.join(suite.suite_path, removesuffix(self.name, ".gen")) + ".grants"
+        self.grants_file = (
+            grants_file
+            if args.rbac_check
+            and "no-rbac-check" not in self.tags
+            and os.path.isfile(grants_file)
+            else None
+        )
         self.stdout_file = (
             os.path.join(suite.suite_tmp_path, self.name) + file_suffix + ".stdout"
         )
@@ -4516,8 +4533,19 @@ class TestCase:
         if args.trace:
             tests_env["CLICKHOUSE_BASH_TRACING_FILE"] = args.bash_tracing_file
 
+        if args.testcase_user:
+            if self.ext == ".sql":
+                params["client"] += f" --user {args.testcase_user}"
+            else:
+                # The environment, not `--user`: a test may pass its own `--user` to a client.
+                tests_env["CLICKHOUSE_USER"] = args.testcase_user
+                tests_env["CLICKHOUSE_URL_PARAMS"] = "&".join(
+                    filter(None, [tests_env.get("CLICKHOUSE_URL_PARAMS"), f"user={args.testcase_user}"])
+                )
+
         self.protocol = "native"
-        if self.ext == ".sql" and args.protocols:
+        # Other protocols are not set up for the per-test user.
+        if self.ext == ".sql" and args.protocols and not args.testcase_user:
             self.protocol = self.choose_protocol(args)
 
         if self.protocol == "native_tls":
@@ -4975,6 +5003,10 @@ class TestCase:
                     continue
                 raise
             break
+
+        if args.testcase_user:
+            # After the database: its tables and views may be defined by the user.
+            clickhouse_execute(args, f"DROP USER IF EXISTS {args.testcase_user}", timeout=timeout)
 
 def parse_to_bytes(size_str):
     units = {
@@ -7210,6 +7242,19 @@ def removesuffix(text, *suffixes):
     return text
 
 
+def read_grants_file(path, database):
+    """Statements of a `.grants` file, with the placeholders replaced (the user is named as the database)."""
+    with open(path, encoding="utf-8") as f:
+        lines = [line.strip() for line in f]
+    return [
+        line.rstrip(";")
+        .replace("${CLICKHOUSE_DATABASE}", database)
+        .replace("${CLICKHOUSE_USER}", database)
+        for line in lines
+        if line and not line.startswith("--")
+    ]
+
+
 def reportCoverageFor(args, what, query, permissive=False):
     value = clickhouse_execute(args, query).decode()
 
@@ -8248,6 +8293,12 @@ def parse_args():
         action="store_true",
         help="Do not drop database",
     )
+    parser.add_argument(
+        "--rbac-check",
+        action="store_true",
+        default=False,
+        help="Run a test that has a `.grants` file as its own user with only these grants",
+    )
 
     parser.add_argument(
         "--hide-db-name",
@@ -8840,6 +8891,11 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, signal_handler)
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGHUP, signal_handler)
+
+    if args.rbac_check and (args.database or args.cloud):
+        # The user is named as the per-test database, and the cloud client config sets its own user.
+        print("--rbac-check cannot be used with --database or --cloud", file=sys.stderr)
+        sys.exit(1)
 
     # When using --record, disable engine replacement to ensure we record
     # the original test's output, not a modified version
