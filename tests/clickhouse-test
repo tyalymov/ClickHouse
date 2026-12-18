@@ -3451,12 +3451,12 @@ class TestCase:
 
         file_suffix = f".{os.getpid()}" if is_concurrent else ""
         self.reference_file = self.get_reference_file(args, suite.suite_path, self.name)
-        grants_file = os.path.join(suite.suite_path, removesuffix(self.name, ".gen")) + ".grants"
+        self.grants_path = os.path.join(suite.suite_path, removesuffix(self.name, ".gen")) + ".grants"
         self.grants_file = (
-            grants_file
+            self.grants_path
             if args.rbac_check
             and "no-rbac-check" not in self.tags
-            and os.path.isfile(grants_file)
+            and os.path.isfile(self.grants_path)
             else None
         )
         self.stdout_file = (
@@ -4857,6 +4857,14 @@ class TestCase:
                 if result.status == TestStatus.FAIL:
                     result.status = TestStatus.SKIPPED
 
+            # Before the check of leftover tables: its query carries the log_comment of the test.
+            if (
+                args.rbac_generate
+                and "no-rbac-check" not in self.tags
+                and result.status == TestStatus.OK
+            ):
+                self.write_grants_file()
+
             # Only when the database is the test's own: with `--database`, many tests share it.
             if (
                 result.status == TestStatus.OK
@@ -4941,6 +4949,35 @@ class TestCase:
             .decode()
             .splitlines()
         )
+
+    def write_grants_file(self):
+        """Writes the privileges the test used (as `default`) to its `.grants` file."""
+        args = self.testcase_args
+
+        clickhouse_execute(args, "SYSTEM FLUSH LOGS query_log")
+        # Only the initiator's rows: remote sides of a cluster query run as another user.
+        rows = clickhouse_execute_json(
+            args,
+            "SELECT DISTINCT arrayJoin(used_privileges) AS privilege FROM system.query_log"
+            " WHERE event_date >= yesterday() AND log_comment = {log_comment:String}"
+            " AND is_initial_query AND user = currentUser()",
+            settings={
+                "param_log_comment": f"{args.testcase_basename}-{args.testcase_database}"
+            },
+        )
+        # Sorted after the replacement, as the placeholder changes the order.
+        grants = sorted(
+            {
+                "GRANT "
+                + row["privilege"].replace(
+                    args.testcase_database, "${CLICKHOUSE_DATABASE}"
+                )
+                + " TO ${CLICKHOUSE_USER};"
+                for row in rows or []
+            }
+        )
+        if grants:
+            write_text_atomic(Path(self.grants_path), "\n".join(grants) + "\n")
 
     def _cleanup(self, passed):
         args = self.testcase_args
@@ -8299,6 +8336,12 @@ def parse_args():
         default=False,
         help="Run a test that has a `.grants` file as its own user with only these grants",
     )
+    parser.add_argument(
+        "--rbac-generate",
+        action="store_true",
+        default=False,
+        help="After a test passes, write the privileges it used to its `.grants` file",
+    )
 
     parser.add_argument(
         "--hide-db-name",
@@ -8892,9 +8935,17 @@ if __name__ == "__main__":
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGHUP, signal_handler)
 
-    if args.rbac_check and (args.database or args.cloud):
-        # The user is named as the per-test database, and the cloud client config sets its own user.
-        print("--rbac-check cannot be used with --database or --cloud", file=sys.stderr)
+    if args.rbac_check and args.rbac_generate:
+        # Generation records what the test uses as `default`; a per-test user would only see its own grants.
+        print("--rbac-check cannot be used with --rbac-generate", file=sys.stderr)
+        sys.exit(1)
+
+    if (args.rbac_check or args.rbac_generate) and (args.database or args.cloud):
+        # Both need a unique per-test database name, and the cloud client config sets its own user.
+        print(
+            "--rbac-check and --rbac-generate cannot be used with --database or --cloud",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     # When using --record, disable engine replacement to ensure we record
