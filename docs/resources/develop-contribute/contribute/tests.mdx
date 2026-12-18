@@ -243,6 +243,7 @@ List of available tags:
 | `no-debug` | Disables tests in Debug builds ||
 | `no-release` | Disables tests in Release builds ||
 | `no-darwin` | Disables test on macOS (Darwin) | Test relies on Linux-specific features such as distributed queries, `procfs`, or HTTP server |
+| `no-rbac-check` | Test always runs as the `default` user, even with `--rbac-check` | Test creates users or grants, or passes its own user |
 
 The following options are also supported: `no-polymorphic-parts`, `no-random-settings`, `no-random-merge-tree-settings`, `no-cpu-x86_64`, `no-cpu-aarch64`, `no-cpu-ppc64le`, `no-s3-storage`.
 
@@ -270,6 +271,29 @@ SELECT 1
 ```
 
 If you need to specify only one limit, you can use `None` for another one.
+
+### Running a test as its own user {#running-a-test-as-its-own-user}
+
+With `--rbac-check`, a test that has a `<test>.grants` file runs as its own user that has only these grants. The user is created together with the per-test database and dropped with it. Tests without the file, or with the tag `no-rbac-check`, run as `default` as before.
+
+The file has one `GRANT` per line. The placeholders `${CLICKHOUSE_DATABASE}` and `${CLICKHOUSE_USER}` are substituted:
+
+```sql
+GRANT CREATE TABLE ON ${CLICKHOUSE_DATABASE}.stripelog TO ${CLICKHOUSE_USER};
+GRANT INSERT ON ${CLICKHOUSE_DATABASE}.stripelog TO ${CLICKHOUSE_USER};
+GRANT TABLE ENGINE ON StripeLog TO ${CLICKHOUSE_USER};
+```
+
+With `--rbac-generate`, tests run as `default`, and for each test that passes, `clickhouse-test` writes the file from `used_privileges` in `system.query_log`. Generate the file, then check it:
+
+```bash
+tests/clickhouse-test --rbac-generate 00288_empty_stripelog
+tests/clickhouse-test --rbac-check 00288_empty_stripelog
+```
+
+`.sql` tests get `--user`. `.sh` tests get `CLICKHOUSE_USER` and `user=` in `CLICKHOUSE_URL_PARAMS`, so `$CLICKHOUSE_CLIENT` and `$CLICKHOUSE_CURL "$CLICKHOUSE_URL"` connect as the user. A test with a `.grants` file runs only over the native protocol with `--protocols`.
+
+The mode does not suit tests that create users, roles or grants, that pass their own user, or that connect in other ways (`.py` HTTP helpers, MySQL or PostgreSQL clients). Commit a `.grants` file only for a test that passes with `--rbac-check`.
 
 ### Choosing the test name {#choosing-the-test-name}
 
