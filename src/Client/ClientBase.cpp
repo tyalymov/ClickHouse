@@ -4282,8 +4282,9 @@ std::optional<String> ClientBase::formatQueryOnSubmit(const String & text) const
     }
 
     formatted += terminator;
-    /// A literal such as `x'A0'` or `x'1B'` is printed as the raw bytes, which the editor cannot show.
-    const bool has_control_characters = std::ranges::any_of(formatted, [](char c) { return (isControlASCII(c) && c != '\n') || c == '\x7f'; });
+    /// The formatter prints a literal such as `x'A0'` or `x'1B'` as raw bytes, which the editor would draw as a
+    /// replacement character or in caret notation: the typed literal is more readable.
+    const bool has_control_characters = std::ranges::any_of(formatted, [](char c) { return isControlOrDeleteASCII(c) && c != '\n'; });
     if (has_control_characters || !UTF8::isValidUTF8(reinterpret_cast<const UInt8 *>(formatted.data()), formatted.size()))
         return {};
     return formatted;
@@ -6061,7 +6062,7 @@ String ClientBase::runQueryForAI(const String & query, bool readonly, bool allow
     ai_running_unconfirmed_query = readonly;
     /// The query is displayed exactly once, by `echoQueryForAI` (in the read-only branch above,
     /// or in the confirmation prompt for `run_query`). Suppress the echo of `executeMultiQuery`
-    /// (on by default in interactive mode) so it is not shown twice.
+    /// (if enabled with `--echo`) so it is not shown twice.
     const bool saved_echo_queries = echo_queries;
     echo_queries = false;
     SCOPE_EXIT({
