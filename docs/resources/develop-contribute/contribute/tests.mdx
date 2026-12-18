@@ -291,9 +291,9 @@ tests/clickhouse-test --rbac-generate 00288_empty_stripelog
 tests/clickhouse-test --rbac-check 00288_empty_stripelog
 ```
 
-`.sql` tests get `--user`. `.sh` tests get `CLICKHOUSE_USER` and `user=` in `CLICKHOUSE_URL_PARAMS`, so `$CLICKHOUSE_CLIENT` and `$CLICKHOUSE_CURL "$CLICKHOUSE_URL"` connect as the user. A test with a `.grants` file runs only over the native protocol with `--protocols`.
+`.sql` tests get `--user`. `.sh`, `.py` and `.expect` tests get `CLICKHOUSE_USER` and `user=` in `CLICKHOUSE_URL_PARAMS`, so `$CLICKHOUSE_CLIENT` and `$CLICKHOUSE_CURL "$CLICKHOUSE_URL"` connect as the user. A test with a `.grants` file runs only over the native protocol with `--protocols`.
 
-The mode does not suit tests that create users, roles or grants, that pass their own user, or that connect in other ways (`.py` HTTP helpers, MySQL or PostgreSQL clients). Commit a `.grants` file only for a test that passes with `--rbac-check`.
+The mode does not suit tests that create users, roles or grants, that pass their own user, or that connect in other ways (`.py` HTTP helpers, MySQL or PostgreSQL clients). Commit a `.grants` file only for a test that passes with `--rbac-check`. The mode was tried with the configuration of the Fast test only, not with `--replicated-database` or `--shared-catalog`.
 
 ### Choosing the test name {#choosing-the-test-name}
 
