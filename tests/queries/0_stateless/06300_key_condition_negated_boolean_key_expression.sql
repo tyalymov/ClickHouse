@@ -1,7 +1,5 @@
 -- Random settings limits: use_query_condition_cache=(0, 0); force_primary_key_reverse_order=(0, 0); use_skip_indexes_on_data_read=(0, 0)
--- The granule counts below assume ascending keys and skip indexes applied during index analysis (visible in EXPLAIN).
--- A negated boolean key expression as the whole filter: `NOT (str = '1')`, `(str = '1') = 0` and `str != '1'`
--- reach `KeyCondition` as `notEquals(str, '1')`, which is `key = 0` for the key `str = '1'`.
+-- `NOT (str = '1')` and `str != '1'` reach `KeyCondition` as `notEquals(str, '1')`, which is `key = 0` for `ORDER BY str = '1'`.
 -- https://github.com/ClickHouse/ClickHouse/issues/22940
 
 DROP TABLE IF EXISTS t_eq;
@@ -10,6 +8,8 @@ DROP TABLE IF EXISTS t_eq_mm;
 DROP TABLE IF EXISTS t_eq_null;
 DROP TABLE IF EXISTS t_float;
 DROP TABLE IF EXISTS t_is_null;
+DROP TABLE IF EXISTS t_two;
+DROP TABLE IF EXISTS t_raw;
 
 -- 16 rows, 2 of them with `str = '1'`, 8 granules of 2 rows. The key is 0 in the first 7 granules and 1 in the
 -- last one. The primary index stores only the first key of a granule, so granule 6 reads as [0, 1].
@@ -90,9 +90,25 @@ SELECT 'isNull values',
     (SELECT count() FROM t_is_null WHERE isNotNull(s) SETTINGS optimize_use_projections = 1, optimize_use_implicit_projections = 1),
     (SELECT count() FROM t_is_null WHERE isNotNull(s) SETTINGS use_primary_key = 0);
 
+-- With one atom per leaf, an exact atom on an earlier key column is kept. 3 granules have `x >= 12`.
+CREATE TABLE t_two (x UInt64) ENGINE = MergeTree ORDER BY (x, x < 12)
+SETTINGS index_granularity = 2, index_granularity_bytes = 10485760;
+INSERT INTO t_two SELECT number FROM numbers(16);
+SELECT 'two columns, one atom per leaf', trimBoth(replaceAll(explain, '│', '')) FROM (EXPLAIN indexes = 1 SELECT x FROM t_two WHERE x >= 12 SETTINGS analyze_index_with_multiple_key_columns_per_condition = 0) WHERE explain LIKE '%Parts: % | Granules: %';
+SELECT 'two columns values', (SELECT count() FROM t_two WHERE x >= 12 SETTINGS analyze_index_with_multiple_key_columns_per_condition = 0), (SELECT count() FROM t_two WHERE x >= 12 SETTINGS use_primary_key = 0);
+
+-- A table column that is only named like the expression holds any value, so it is not read as `key = 0`.
+CREATE TABLE t_raw (n UInt64, str String, `equals(str, '1')` UInt8) ENGINE = MergeTree ORDER BY `equals(str, '1')`
+SETTINGS index_granularity = 2, index_granularity_bytes = 10485760;
+INSERT INTO t_raw SELECT number, toString(number % 8), number < 2 FROM numbers(16);
+SELECT 'raw column ne', trimBoth(replaceAll(explain, '│', '')) FROM (EXPLAIN indexes = 1 SELECT n FROM t_raw WHERE str != '1') WHERE explain LIKE '%Parts: % | Granules: %';
+SELECT 'raw column values', (SELECT count() FROM t_raw WHERE str != '1' SETTINGS optimize_use_projections = 1, optimize_use_implicit_projections = 1), (SELECT count() FROM t_raw WHERE str != '1' SETTINGS use_primary_key = 0);
+
 DROP TABLE t_eq;
 DROP TABLE t_str;
 DROP TABLE t_eq_mm;
 DROP TABLE t_eq_null;
 DROP TABLE t_float;
 DROP TABLE t_is_null;
+DROP TABLE t_two;
+DROP TABLE t_raw;
