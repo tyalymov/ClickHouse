@@ -59,11 +59,10 @@ void TLDListsHolder::parseConfig(const std::string & top_level_domains_path, con
     }
 }
 
-size_t TLDListsHolder::parseAndAddTldList(const std::string & name, const std::string & path)
+TLDList TLDList::parse(ReadBuffer & in)
 {
     std::unordered_map<std::string, TLDType> tld_list_tmp;
 
-    ReadBufferFromFile in(path);
     String buffer;
     while (!in.eof())
     {
@@ -92,14 +91,22 @@ size_t TLDListsHolder::parseAndAddTldList(const std::string & name, const std::s
         else
             tld_list_tmp.emplace(line, TLDType::TLD_REGULAR);
     }
-    if (!in.eof())
-        throw Exception(ErrorCodes::LOGICAL_ERROR, "Not all list had been read: {}", name);
 
     TLDList tld_list(tld_list_tmp.size());
     for (const auto & [host, type] : tld_list_tmp)
     {
         tld_list.insert(host, type);
     }
+
+    return tld_list;
+}
+
+size_t TLDListsHolder::parseAndAddTldList(const std::string & name, const std::string & path)
+{
+    ReadBufferFromFile in(path);
+    TLDList tld_list = TLDList::parse(in);
+    if (!in.eof())
+        throw Exception(ErrorCodes::LOGICAL_ERROR, "Not all list had been read: {}", name);
 
     size_t tld_list_size = tld_list.size();
     std::lock_guard lock(tld_lists_map_mutex);

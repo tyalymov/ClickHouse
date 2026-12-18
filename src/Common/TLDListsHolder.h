@@ -11,6 +11,7 @@
 namespace DB
 {
 class Arena;
+class ReadBuffer;
 
 enum TLDType
 {
@@ -33,6 +34,9 @@ public:
     using Container = HashMap<PackedStringRef, TLDType>;
 
     explicit TLDList(size_t size);
+
+    /// Reads a list in the format of `public_suffix_list.dat`, see `TLDListsHolder::parseAndAddTldList`.
+    static TLDList parse(ReadBuffer & in);
 
     void insert(const String & host, TLDType type);
     [[nodiscard]] TLDType lookup(std::string_view host) const;
