@@ -23,6 +23,8 @@ SELECT generate_date_array(toDate('2024-03-07'), toDate('2024-03-11'), INTERVAL 
 -- A step longer than the whole range
 SELECT generate_date_array(toDate('2024-03-07'), toDate('2024-03-11'), INTERVAL 9223372036854775807 DAY);
 SELECT generate_date_array(toDate('2024-03-07'), toDate('2024-03-11'), INTERVAL 9223372036854775807 WEEK);
+SELECT generate_date_array(toDate('2024-03-07'), toDate('2024-03-11'), INTERVAL 9223372036854775807 QUARTER);
+SELECT generate_date_array(toDate('2024-03-07'), toDate('2024-03-11'), INTERVAL 9223372036854775807 YEAR);
 SELECT generate_date_array(toDate32('2024-03-07'), toDate32('9999-12-31'), INTERVAL 9223372036854775807 MONTH);
 
 -- Ends of the ranges of Date and Date32: no wrap, no saturated extra element
