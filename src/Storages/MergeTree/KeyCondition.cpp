@@ -1827,6 +1827,28 @@ static bool readsInputNamedIn(const ActionsDAG::Node & root, const NameSet & nam
     return false;
 }
 
+static NameSet getInputNames(const ActionsDAG::Node & root)
+{
+    NameSet names;
+    std::unordered_set<const ActionsDAG::Node *> visited;
+    std::vector<const ActionsDAG::Node *> stack{&root};
+    while (!stack.empty())
+    {
+        const auto * node = stack.back();
+        stack.pop_back();
+        if (!visited.insert(node).second)
+            continue;
+
+        if (node->type == ActionsDAG::ActionType::INPUT)
+            names.insert(node->result_name);
+
+        for (const auto * child : node->children)
+            stack.push_back(child);
+    }
+
+    return names;
+}
+
 void KeyCondition::getAllSpaceFillingCurves(const BuildInfo & info)
 {
     /// So far the only supported function is mortonEncode and hilbertEncode (Morton and Hilbert curves).
@@ -7269,18 +7291,23 @@ void KeyCondition::extractComplementKeyExpressionAtoms(const RPNBuilderTreeNode 
 
     /// A skip index holds `F(args)` as an alias over a function node, so unwrap it; this also rejects a table column
     /// that is only named like the expression.
-    bool is_key_function = false;
+    const ActionsDAG::Node * key_node = nullptr;
     for (const auto & candidate : info.key_expr->getNodes())
     {
-        if (candidate.result_name != complement_name)
-            continue;
-
-        const auto * unwrapped = candidate.getWithoutAlias();
-        is_key_function = unwrapped->type == ActionsDAG::ActionType::FUNCTION
-            && unwrapped->function_base->getName() == complement_func_name && unwrapped->function_base->isBooleanValued();
-        break;
+        if (candidate.result_name == complement_name)
+        {
+            key_node = candidate.getWithoutAlias();
+            break;
+        }
     }
-    if (!is_key_function)
+    if (!key_node || key_node->type != ActionsDAG::ActionType::FUNCTION
+        || key_node->function_base->getName() != complement_func_name || !key_node->function_base->isBooleanValued())
+        return;
+
+    /// The same check for the arguments: with `ORDER BY `lower(s)` = 'a'` over a column named `lower(s)`,
+    /// the leaf `lower(s) != 'a'` computes `lower(s)` and is not the complement of the key.
+    const NameSet leaf_inputs = getInputNames(*dag_node);
+    if (!std::ranges::all_of(getInputNames(*key_node), [&](const String & name) { return leaf_inputs.contains(name); }))
         return;
 
     /// The explicit predicate `F(args) = 0`, built directly because the key column is matched by name.
