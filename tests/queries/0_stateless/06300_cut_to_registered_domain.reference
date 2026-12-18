@@ -1,0 +1,27 @@
+http://foo.blogspot.com/	blogspot.com	blogspot.com	foo.blogspot.com	foo.blogspot.com
+https://user.github.io/repo	github.io	github.io	user.github.io	user.github.io
+https://bucket.s3.amazonaws.com/key	amazonaws.com	amazonaws.com	amazonaws.com	bucket.s3.amazonaws.com
+a.b.c.blogspot.co.uk	blogspot.co.uk	blogspot.co.uk	blogspot.co.uk	c.blogspot.co.uk
+http://www.example.co.uk/	example.co.uk	example.co.uk	example.co.uk	example.co.uk
+https://shop.example.com.au/cart	example.com.au	example.com.au	example.com.au	example.com.au
+school.k12.ak.us	school.k12.ak.us	school.k12.ak.us	k12.ak.us	school.k12.ak.us
+x.pvt.k12.ma.us	x.pvt.k12.ma.us	x.pvt.k12.ma.us	k12.ma.us	x.pvt.k12.ma.us
+co.uk	co.uk	co.uk	co.uk	co.uk
+k12.ak.us	k12.ak.us	k12.ak.us	k12.ak.us	k12.ak.us
+http://www.co.uk/	www.co.uk	www.co.uk	co.uk	www.co.uk
+foo.bar.ck	foo.bar.ck	foo.bar.ck	bar.ck	foo.bar.ck
+bar.ck	bar.ck	bar.ck	bar.ck	bar.ck
+www.ck	www.ck	www.ck	ck	www.ck
+a.www.ck	www.ck	www.ck	www.ck	www.ck
+a.b.kawasaki.jp	a.b.kawasaki.jp	a.b.kawasaki.jp	kawasaki.jp	a.b.kawasaki.jp
+www.city.kawasaki.jp	city.kawasaki.jp	city.kawasaki.jp	kawasaki.jp	city.kawasaki.jp
+https://user@sub.example.co.uk:8443/path?q=1#f	example.co.uk	example.co.uk	example.co.uk	example.co.uk
+http://user;x=1@foo.example.co.uk/		example.co.uk		
+http://[2001:db8::1]:80/				
+localhost				
+				
+http://example.co.uk./				
+http://WWW.EXAMPLE.CO.UK/	CO.UK	CO.UK	CO.UK	CO.UK
+http://example.公司.cn/	example.公司.cn	example.公司.cn	example.公司.cn	example.公司.cn
+blogspot.com	\N
+blogspot.com	blogspot.com
