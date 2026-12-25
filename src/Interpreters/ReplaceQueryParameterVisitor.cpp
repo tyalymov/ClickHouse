@@ -65,6 +65,11 @@ enum class QueryParameterKind : uint8_t
     ExpressionList,
 };
 
+namespace
+{
+QueryParameterKind getParameterKind(std::string_view type);
+}
+
 QueryParameterParserLimits QueryParameterParserLimits::fromSettings(const Settings & settings)
 {
     return {settings[Setting::max_query_size], settings[Setting::max_parser_depth], settings[Setting::max_parser_backtracks]};
@@ -185,7 +190,9 @@ void ReplaceQueryParameterVisitor::visit(ASTPtr & ast, bool in_select_list)
                 visitChildren(ast);
         }
         else if (auto * attribute = ast->as<ASTDictionaryAttributeDeclaration>();
-                 attribute && attribute->expression && attribute->expression->as<ASTQueryParameter>())
+                 attribute && attribute->expression && attribute->expression->as<ASTQueryParameter>()
+                 /// The value of an `Expression` parameter is the expression itself, even when it is a literal.
+                 && getParameterKind(attribute->expression->as<ASTQueryParameter &>().type) == QueryParameterKind::Typed)
         {
             const String type_name = attribute->expression->as<ASTQueryParameter &>().type;
             visitChildren(ast);
