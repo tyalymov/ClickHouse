@@ -99,4 +99,20 @@ SELECT * FROM v_query_parameter_expression(e = 'number = 1'); -- { serverError B
 DROP VIEW v_query_parameter_expression;
 DROP TABLE t_query_parameter_expression;
 
+-- The whole `EXPRESSION` of a dictionary attribute: the value is the expression, also when it is a literal.
+SET param_attr_literal = '5';
+SET param_attr_column = 'k + 1';
+CREATE TABLE t_query_parameter_expression_source (k UInt64) ENGINE = Memory;
+INSERT INTO t_query_parameter_expression_source VALUES (1);
+CREATE DICTIONARY d_query_parameter_expression
+(
+    k UInt64,
+    a UInt64 EXPRESSION {attr_literal:Expression},
+    b UInt64 EXPRESSION {attr_column:Expression}
+)
+PRIMARY KEY k SOURCE(CLICKHOUSE(TABLE 't_query_parameter_expression_source')) LAYOUT(FLAT()) LIFETIME(0);
+SELECT dictGet('d_query_parameter_expression', ('a', 'b'), 1::UInt64);
+DROP DICTIONARY d_query_parameter_expression;
+DROP TABLE t_query_parameter_expression_source;
+
 SELECT formatQuery('SELECT {e:Expression} AS z FROM t WHERE {c:Expression}');

@@ -36,4 +36,5 @@ z
 5
 6
 9
+(5,2)
 SELECT {e:Expression} AS z\nFROM t\nWHERE {c:Expression}
